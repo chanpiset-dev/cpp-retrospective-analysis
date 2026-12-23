@@ -248,6 +248,7 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
     from .index_distribution import synthetic_distribution
     frames["cohort"] = cohort_weeks(w)
     frames["periods"] = period_counts(w)
+    frames["context"], frames["runs"] = supplement(w)
     frames["peak_offset"] = frames["peak_offset"].merge(peak_statistics(w), on=key+["weeks_from_peak"], validate="1:1")
     frames["launch"] = launch_weeks(w)
     frames["distribution"] = synthetic_distribution(w)
@@ -290,3 +291,51 @@ def peak_statistics(w):
             f["count"] = g.member.sum()
         stats.append(f.add_prefix(prefix + "_"))
     return pd.concat(stats, axis=1).reset_index()
+
+
+def supplement(w):
+    """q12・q13 の集計。判定済みの週次表を入力する。"""
+    keys = ["bu_cd","bu_name","yrssn"]
+    w = w.sort_values(keys+["sls_sum_id","sales_week"]).copy()
+    w["item"] = list(zip(w.bu_cd,w.sls_sum_id))
+    g = w.groupby(keys+["sls_sum_id"])
+    prev = g.sls_qty.shift()
+    gap = g.sales_week.diff().dt.days.ne(7)
+    q, x = w.sls_qty, w.adjst_val
+    w["phase"] = np.select([gap,prev<=0,q<=0,q<=prev*.7,q<prev*.95,q<=prev*1.05,q<prev*1.3],
+                           [7,6,5,0,1,2,3],default=4)
+    w["promo"] = (w.prom_perd.gt(0)|w.mkdn_rtio.gt(0)).astype(int)
+    w["run"] = (gap | g.adjst_val.shift().ne(x)).cumsum()
+    def both(d):
+        return pd.concat([d,d.assign(bu_cd="99",bu_name="全事業")],ignore_index=True)
+    parts = []
+    for i,mask in enumerate([q>0,q>0,w.weeks_from_peak.abs()<=8,q.notna()]):
+        hit = w.is_adjusted if i==3 else w.is_adjusted | w.reason.eq("限定・売変")
+        d = w.assign(view_id=i,pos=w.phase if i==3 else w.weeks_from_peak if i==2 else 0,
+            flag=-1 if i==3 else w.promo,band=w.index_band if i in (0,3) else "all",
+            hits=hit,outside_n=x.le(.9)|x.ge(1.1),up_n=hit&x.ge(1.1),down_n=hit&x.le(.9),
+            high_n=hit&x.ge(5),extreme_n=hit&x.ge(100),med=x.where(hit & (i==1)))
+        parts.append(both(d[mask]))
+    ctx = pd.concat(parts).groupby(keys+["view_id","pos","flag","band"],as_index=False).agg(
+        n=("hits","size"),current_n=("is_adjusted","sum"),median_idx=("med","median"),
+        **{c:(c,"sum") for c in ["hits","outside_n","up_n","down_n","high_n","extreme_n"]})
+    dates = w.groupby(keys).sales_week
+    w["span"] = (dates.transform("max")-dates.transform("min")).dt.days//7+1
+    w["observed"] = g.sales_week.transform("size")
+    r = w.drop_duplicates("run").rename(columns={"run_length":"length","index_band":"band"})
+    r = r.sort_values(["length","run"],ascending=[False,True])
+    outside = r.adjst_val.le(.9)|r.adjst_val.ge(1.1)
+    restricted = r.copy()
+    restricted.loc[~outside,["length","band"]] = [0,"none"]
+    restricted = restricted.sort_values("length",ascending=False,kind="stable")
+    parts = []
+    for i,d in enumerate([r,r.drop_duplicates(keys+["item"]),restricted.drop_duplicates(keys+["item"]),r[r.length>=3]]):
+        full = d.length.eq(d.span)&d.observed.eq(d.span)
+        parts.append(both(d.assign(view_id=i,pos=-1 if i==3 else d.length,
+            exact_idx=d.adjst_val if i==3 else np.nan,half=d.length*2>=d.span,
+            full=full,one=full&d.adjst_val.eq(1))))
+    runs = pd.concat(parts).groupby(keys+["view_id","pos","band","exact_idx"],dropna=False,as_index=False).agg(
+        n=("item","size"),items_n=("item","nunique"),sum_w=("length","sum"),longest=("length","max"),
+        half_n=("half","sum"),full_n=("full","sum"),one_n=("one","sum"))
+    runs = runs.sort_values(["n","items_n","exact_idx"],ascending=[False,False,True])
+    return ctx, runs[(runs.view_id!=3)|(runs.groupby(keys+["view_id"]).cumcount()<10)]

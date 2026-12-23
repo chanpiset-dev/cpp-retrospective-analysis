@@ -19,6 +19,8 @@ PEAK_NEAR_WEEKS = 2
 
 # 名前 -> (SQLファイル, 必須列)
 QUERIES = {
+    "context": ("q12_context.sql", "bu_cd bu_name yrssn view_id pos flag band n current_n outside_n hits up_n down_n high_n extreme_n median_idx".split()),
+    "runs": ("q13_runs.sql", "bu_cd bu_name yrssn view_id pos band exact_idx n items_n sum_w longest half_n full_n one_n".split()),
     "periods": ("q11_periods.sql", ["bu_cd", "bu_name", "yrssn", "period_id", "items", "adjusted_items",
         "weeks", "adjusted", "up_n", "down_n", "high_n", "extreme_n", "median_idx", "promo_n", "eligible_n", "eligible_adjusted"]),
     "distribution": ("q0_index_distribution.sql", dist.COLUMNS),
@@ -203,6 +205,17 @@ def check_frames(frames):
         checks[f"期間比較 {i}：事業別と全事業の件数"] = bool(
             ref.index.equals(got.index) and np.array_equal(ref.values, got.values)
             and sums.index.equals(total.index) and np.array_equal(sums.values, total.values))
+    ctx, runs = frames["context"], frames["runs"]
+    checks["補足：方向と件数"] = bool(((ctx.hits == ctx.up_n+ctx.down_n) & (ctx.hits<=ctx.outside_n)
+        & (ctx.current_n<=ctx.hits) & (ctx.hits<=ctx.n)).all())
+    base = periods[periods.period_id==0].set_index(keys).sort_index()
+    phase = ctx[ctx.view_id==3].groupby(keys)[["n","hits"]].sum()
+    checks["図11：対象と判定は全期間に一致"] = bool(phase.index.equals(base.index)
+        and np.array_equal(phase.values,base[["weeks","adjusted"]].values))
+    counts = runs.groupby(keys+["view_id"]).n.sum().unstack()
+    weeks = runs[runs.view_id==0].groupby(keys).sum_w.sum()
+    checks["図10：区間の合計週数と最大区間の集約数"] = bool(weeks.index.equals(base.index)
+        and weeks.eq(base.weeks).all() and counts[1].eq(base["items"]).all() and counts[2].eq(base["items"]).all())
     return checks
 
 
