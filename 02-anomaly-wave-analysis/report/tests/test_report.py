@@ -76,14 +76,22 @@ class LogicTest(unittest.TestCase):
         plots.setup_font()
         weekly = pd.DataFrame(dict(bu_name=["UQJP"]*2, yrssn="26Sp",
                                    sales_week=pd.date_range("2025-11-03", periods=2, freq="7D"),
-                                   weighted=[1, 2300], adjusted_weighted=[.8, 3000]))
-        fig = plots.page_weekly_trend(weekly, "weighted")
-        try:
-            fig.canvas.draw()
-            self.assertEqual(fig.axes[0].get_yscale(), "symlog")
-            self.assertGreaterEqual(fig.axes[0].get_ylim()[1], 3000)
-        finally:
-            plt.close(fig)
+                                   sls_qty_sum=[100, 120], adjusted_plan_qty_sum=[10, 20],
+                                   mean=[1, 2300], adjusted_mean=[.7, 3000],
+                                   weighted=[1, 1.5], adjusted_weighted=[.8, 2]))
+        for adjusted in [False, True]:
+            fig = plots.page_weekly_trend(weekly, adjusted_only=adjusted)
+            try:
+                fig.canvas.draw()
+                left, right = fig.axes[0], fig.axes[-1]
+                self.assertEqual(right.get_yscale(), "symlog")
+                self.assertGreaterEqual(right.get_ylim()[1], 3000 if adjusted else 2300)
+                self.assertEqual(len(right.get_legend().texts), 3)
+                self.assertEqual(left.lines[0].get_ydata()[-1], 20 if adjusted else 120)
+                self.assertEqual(right.lines[-2].get_ydata()[-1], 3000 if adjusted else 2300)
+                self.assertEqual(right.lines[-1].get_ydata()[-1], 2 if adjusted else 1.5)
+            finally:
+                plt.close(fig)
 
     def test_weekly_trends_zero_and_extreme(self):
         b = pd.DataFrame(dict(bu_name=["UQJP"]*2, yrssn="26Sp", sales_week=[1,2],
