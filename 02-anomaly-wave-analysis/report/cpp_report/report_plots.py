@@ -247,10 +247,8 @@ def page_adjusted_direction(direction):
 def page_adjusted_weeks(weeks_dist):
     """図8: 意思入れあり集約の調整週数分布（シェア）。行=事業(+全事業)、列=シーズン。"""
     rows = _rows(weeks_dist)
-    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=(A3_LANDSCAPE[0], max(5.0, 0.9 * len(rows) + 2.2)), squeeze=False)
-    fig.suptitle("図8 意思入れあり集約の調整週数分布", fontsize=15, fontweight="bold", x=0.02, ha="left")
-    fig.text(0.02, 0.92, "各行=意思入れありの集約を100%とした構成比。意思入れありが1週だけの集約（単発）と、合計5週以上の集約（連続性は問わない）を区別する。括弧内は意思入れあり集約数。",
-             fontsize=9, color=MUTED, ha="left")
+    fig, axes = _row_panels(len(rows), "図8 意思入れあり集約の調整週数分布",
+        "各行は意思入れあり集約数（括弧内）を100%とした構成比。週数は評価期間内の合計で、連続性は問わない。")
     colors = ["#f6d7b0", "#f0a868", "#e8743b", "#a8421a"]
     for ax, ssn in zip(axes[0], rl.SEASONS):
         sub = weeks_dist[weeks_dist.yrssn == ssn]
@@ -260,42 +258,69 @@ def page_adjusted_weeks(weeks_dist):
         share = pv.div(tot.replace(0, np.nan), axis=0).fillna(0)
         left = np.zeros(len(rows))
         for col, color in zip(rl.WEEKS_BUCKETS, colors):
-            ax.barh(range(len(rows)), share[col], left=left, color=color, label=col)
+            ax.barh(range(len(rows)), share[col], height=BAR_HEIGHT, left=left, color=color, label=col)
             for k, v in enumerate(share[col]):
                 if v >= 0.06:
                     ax.text(left[k] + v / 2, k, f"{v * 100:.0f}%", ha="center", va="center", fontsize=7)
             left += share[col].to_numpy()
         ax.set_yticks(range(len(rows)), [f"{r} ({int(t):,})" for r, t in zip(rows, tot)], fontsize=8)
-        ax.invert_yaxis()
-        ax.set_xlim(0, 1)
-        ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
-        ax.set_title(ssn, fontsize=10, loc="left")
-        bottom, top = ax.get_ylim()
-        ax.set_ylim(bottom, top - .10 * (bottom - top))
-        ax.legend(fontsize=8, ncol=4, loc="upper center", frameon=False)
-
-    fig.text(0.02, 0.008, PRIORITY_NOTE + (" " + FOOTER_EXTRA if FOOTER_EXTRA else ""), fontsize=7, color=MUTED, ha="left")
-    fig.tight_layout(rect=(0, 0.02, 1, 0.9))
+        _bar_axis(ax, ssn, len(rows), len(colors))
+    _finish_rows(fig)
     return fig
 
 
-def _dept_panels(summary, title, note):
-    """図6a・6bで行の高さと部門の位置をそろえる。"""
-    departments = sorted(summary.dept_cd_name.dropna().unique())
-    height = 1.95 + .46 * max(1, len(departments))
-    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=(A3_LANDSCAPE[0], height), squeeze=False)
+# 図6〜8。寸法はインチ、棒の太さは行高に対する比率。
+ROW_HEIGHT = .46
+BAR_HEIGHT = .68
+ROW_TOP, ROW_BOTTOM = 1.32, .63
+SEASON_GAP = .84
+
+
+def _row_panels(count, title, note, *, stacked=False):
+    nrows, ncols = (len(rl.SEASONS), 1) if stacked else (1, len(rl.SEASONS))
+    height = (ROW_TOP + ROW_BOTTOM + (.24 if stacked else 0)
+              + ROW_HEIGHT * max(1, count) * nrows + SEASON_GAP * (nrows - 1))
+    fig, axes = plt.subplots(nrows, ncols, figsize=(A3_LANDSCAPE[0], height), squeeze=False)
     fig.suptitle(title, fontsize=15, weight="bold", x=.02, y=1-.11/height, ha="left")
     fig.text(.02, 1-.63/height, note, fontsize=9, color=MUTED)
     fig.text(.02, .09/height, PRIORITY_NOTE + (" " + FOOTER_EXTRA if FOOTER_EXTRA else ""),
              fontsize=7, color=MUTED)
+    return fig, axes
+
+
+def _dept_panels(summary, title, note):
+    departments = sorted(summary.dept_cd_name.dropna().unique())
+    fig, axes = _row_panels(len(departments), title, note)
     return fig, axes, departments
 
 
-def _finish_dept(fig):
-    # 横方向は部門名の長さに合わせ、縦方向は見出しと目盛りの余白を固定する。
+def _bar_axis(ax, season, count, columns):
+    ax.set_ylim(count - .5, -.5)
+    ax.set_xlim(0, 1)
+    ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
+    ax.tick_params(axis="x", labelsize=8)
+    ax.set_title(season, fontsize=10, loc="left")
+    ax.legend(fontsize=8, ncol=columns, loc="lower right", bbox_to_anchor=(1, 1),
+              borderaxespad=0, frameon=False)
+
+
+def _finish_rows(fig, *, stacked_rows=None):
     fig.tight_layout(pad=1.2)
     height = fig.get_figheight()
-    fig.subplots_adjust(top=1-1.32/height, bottom=.63/height, right=.935)
+    bottom = ROW_BOTTOM
+    if stacked_rows is not None:
+        bottom += .24
+        fig.subplots_adjust(hspace=SEASON_GAP / (max(1, stacked_rows) * ROW_HEIGHT))
+    fig.subplots_adjust(top=1-ROW_TOP/height, bottom=bottom/height, right=.935)
+
+
+def _row_colorbar(fig, axes, count):
+    image = next((im for ax in axes.flat for im in ax.images), None)
+    if image is not None:
+        first, last = axes[0, -1].get_position(), axes[-1, -1].get_position()
+        bar = fig.add_axes([first.x1 + .01, last.y0, .009, first.y1 - last.y0])
+        ticks = np.linspace(0, image.norm.vmax, 3 if count <= 3 else 5)
+        fig.colorbar(image, cax=bar, ticks=ticks, format=lambda v, _: f"{v:.1%}").ax.tick_params(labelsize=7)
 
 
 def page_dept_direction(summary):
@@ -314,19 +339,14 @@ def page_dept_direction(summary):
                               "両方": d.both_sls_sum_cnt}).div(d.adjusted_count.replace(0, np.nan), axis=0).fillna(0)
         left = np.zeros(len(d))
         for name, color in parts:
-            ax.barh(range(len(d)), share[name], height=.68, left=left, color=color, label=name)
+            ax.barh(range(len(d)), share[name], height=BAR_HEIGHT, left=left, color=color, label=name)
             for k, v in enumerate(share[name]):
                 if v >= 0.08:
                     ax.text(left[k] + v / 2, k, f"{v * 100:.0f}%", ha="center", va="center", fontsize=7, color="white")
             left += share[name].to_numpy()
         ax.set_yticks(range(len(d)), [f"{n} ({int(c):,})" for n, c in zip(d.index, d.adjusted_count)], fontsize=7)
-        ax.set_ylim(len(d) - .5, -.5)
-        ax.set_xlim(0, 1)
-        ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
-        ax.set_title(ssn, fontsize=10, loc="left")
-        ax.legend(fontsize=8, ncol=3, loc="lower right", bbox_to_anchor=(1, 1),
-                  borderaxespad=0, frameon=False)
-    _finish_dept(fig)
+        _bar_axis(ax, ssn, len(d), len(parts))
+    _finish_rows(fig)
     return fig
 
 
@@ -529,13 +549,8 @@ def page_dept_heatmaps(summary, numerator="adjusted_count", denominator="sls_sum
         ax.set_xticks(range(len(rate.columns)), rate.columns, fontsize=8)
         ax.set_yticks(range(len(rate.index)), rate.index, fontsize=7)
         ax.set_title(ssn, fontsize=10, loc="left")
-    _finish_dept(fig)
-    image = next((im for ax in axes.flat for im in ax.images), None)
-    if image is not None:
-        pos = axes[0, -1].get_position()
-        bar = fig.add_axes([pos.x1 + .01, pos.y0, .009, pos.height])
-        ticks = np.linspace(0, vmax, 3 if len(departments) <= 3 else 5)
-        fig.colorbar(image, cax=bar, ticks=ticks, format=lambda v, _: f"{v:.1%}").ax.tick_params(labelsize=7)
+    _finish_rows(fig)
+    _row_colorbar(fig, axes, len(departments))
     return fig
 
 
@@ -547,27 +562,28 @@ def page_dept_weekly(dept_reason, min_sls_sum=MIN_N, business=None):
     scale = pd.concat([combined, individual], ignore_index=True)
     data = dept_reason if business is None else dept_reason[dept_reason.bu_name == business]
     rates = rl.dept_week_rates(data)
-    fig, axes = plt.subplots(len(rl.SEASONS), 1, figsize=A3_LANDSCAPE, squeeze=False)
-    fig.suptitle(f"図7{'b' if business else 'a'} 部門 × 週の意思入れ率（{business or '全事業合算'}）", fontsize=15, fontweight="bold", x=0.02, ha="left")
-    fig.text(0.02, 0.945, f"率 = その週の意思入れあり集約数 ÷ 全対象集約数。分母が{min_sls_sum}未満の週は空欄。色は全事業・両シーズン共通（0〜最大）。", fontsize=9, color=MUTED, ha="left")
     rates_ok = rates[rates.sls_sum_cnt >= min_sls_sum]
+    departments = sorted(rates_ok.dept_cd_name.unique())
+    fig, axes = _row_panels(len(departments),
+        f"図7{'b' if business else 'a'} 部門 × 週の意思入れ率（{business or '全事業合算'}）",
+        f"率 = その週の意思入れあり集約数 ÷ 全対象集約数。分母が{min_sls_sum}未満の週は空欄。色は全事業・両シーズン共通。", stacked=True)
     vmax = max(0.01, float(scale.loc[scale.sls_sum_cnt >= min_sls_sum, "adjustment_rate"].max()))
     for ax, ssn in zip(axes[:, 0], rl.SEASONS):
+        ax.set_title(ssn, fontsize=10, loc="left")
         sub = rates_ok[rates_ok.yrssn == ssn]
         if sub.empty:
             _empty(ax)
             continue
         pv = sub.pivot(index="dept_cd_name", columns="sales_week", values="adjustment_rate")
-        pv = pv.reindex(columns=sorted(rates.loc[rates.yrssn == ssn, "sales_week"].unique()))
+        pv = pv.reindex(index=departments, columns=sorted(rates.loc[rates.yrssn == ssn, "sales_week"].unique()))
         ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap="YlOrRd", vmin=0, vmax=vmax)
         for (r, c), v in np.ndenumerate(pv.to_numpy(dtype=float)):
             if not np.isnan(v):
-                ax.text(c, r, f"{v * 100:.0f}", ha="center", va="center", fontsize=5, color=_txt(v, vmax))
-        ax.set_yticks(range(len(pv.index)), pv.index, fontsize=6)
-        ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=6)
-        ax.set_title(ssn, fontsize=10, loc="left")
-    _finish(fig)
-    _percent_key(fig, axes)
+                ax.text(c, r, f"{v * 100:.0f}", ha="center", va="center", fontsize=7, color=_txt(v, vmax))
+        ax.set_yticks(range(len(pv.index)), pv.index, fontsize=7)
+        ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=7)
+    _finish_rows(fig, stacked_rows=len(departments))
+    _row_colorbar(fig, axes, len(departments))
     return fig
 
 

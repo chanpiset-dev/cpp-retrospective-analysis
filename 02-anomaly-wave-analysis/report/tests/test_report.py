@@ -209,6 +209,26 @@ class LogicTest(unittest.TestCase):
                 plt.close(fig)
         self.assertEqual(*heights)
 
+    def test_weekly_and_bucket_layout(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        data = self.frames["dept_reason"]
+        for fig in (plots.page_dept_weekly(data), plots.page_dept_weekly(data, min_sls_sum=1, business="UQJP"),
+                    plots.page_adjusted_weeks(self.frames["weeks_dist"])):
+            try:
+                fig.canvas.draw()
+                for ax in fig.axes[:2]:
+                    self.assertAlmostEqual(ax.bbox.height / fig.dpi / len(ax.get_yticks()), .46)
+                    if ax.containers:
+                        self.assertAlmostEqual(ax.containers[0][0].get_height(), .68)
+                        self.assertGreaterEqual(ax.get_legend().get_window_extent().y0, ax.bbox.y1 - 1)
+                    else:
+                        self.assertEqual([t.get_text() for t in ax.get_yticklabels()],
+                                         [t.get_text() for t in fig.axes[0].get_yticklabels()])
+            finally:
+                plt.close(fig)
+
     def test_panel_keys(self):
         from cpp_report import report_plots as plots
         import matplotlib.pyplot as plt
