@@ -89,7 +89,7 @@ class LogicTest(unittest.TestCase):
                 labels = [tick.get_text() for tick in right.get_yticklabels()]
                 self.assertEqual(labels[:6], ["0", "1", "10", "100", "1,000", "10,000"])
                 self.assertEqual(left.get_yscale(), "linear")
-                self.assertEqual(len(right.get_legend().texts), 3)
+                self.assertEqual(len(right.get_legend().texts), 4)
                 self.assertEqual(left.lines[0].get_ydata()[-1], 20 if adjusted else 120)
                 self.assertEqual(right.lines[-2].get_ydata()[-1], 3000 if adjusted else 2300)
                 self.assertEqual(right.lines[-1].get_ydata()[-1], 2 if adjusted else 1.5)
@@ -113,6 +113,38 @@ class LogicTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.frames = dd.make_frames(top_n=3, n_per_group=12)
+
+    def test_panel_keys(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        for render, key, n in [(plots.page_adjusted_direction, "direction", 2),
+                               (plots.page_peak_offset, "peak_offset", 3),
+                               (plots.page_peak_offset_reason, "peak_offset", 6),
+                               (plots.page_dept_direction, "summary", 3),
+                               (plots.page_adjusted_weeks, "weeks_dist", 4)]:
+            fig = render(self.frames[key])
+            try:
+                panels = [ax for ax in fig.axes if ax.containers]
+                self.assertTrue(panels)
+                for ax in panels:
+                    self.assertEqual(len(ax.get_legend().texts), n)
+            finally:
+                plt.close(fig)
+
+    def test_separate_peak_windows(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        g = next(iter(self.frames["detail"].groupby(["bu_name", "yrssn", "sls_sum_id"])))[1].copy()
+        g = g.sort_values("sales_week").reset_index(drop=True)
+        g["is_near_peak"] = (g.index < 5) | (g.index >= 10)
+        fig = plots.page_top_n(g, g.bu_name.iloc[0], g.yrssn.iloc[0])
+        try:
+            self.assertEqual(len(fig.axes[0].patches), 2)
+            self.assertEqual(len(fig.legends[0].texts), 7)
+        finally:
+            plt.close(fig)
 
     def test_all_checks_pass(self):
         self.assertTrue(all(rl.check_frames(self.frames).values()))

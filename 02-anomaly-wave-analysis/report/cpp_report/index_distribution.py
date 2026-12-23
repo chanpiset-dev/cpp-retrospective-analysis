@@ -91,7 +91,10 @@ def pages(data, finish):
                 ax.axvline(x,color="#d67935",lw=1)
             ax.axhline(len(m)-1.5,color="#60798d",lw=.8)
     finish(fig)
-    fig.subplots_adjust(top=.86, bottom=.105, hspace=.57)
+    fig.subplots_adjust(top=.86, bottom=.105, hspace=.57, right=.91)
+    bar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap="Blues"), ax=list(axes.flat), fraction=.025, pad=.016,
+                       format=lambda v, _: f"{v:,.0f}")
+    bar.set_label("件数（集約×週）")
     tail = tail_page(data)  # Notebookの表示順とPDFの保存順をそろえる
     detail = plt.figure(figsize=(17, 9))
     detail.suptitle("図0c　販売初期と5週目以降の比較　｜　意思入れの方向と極端な指数", x=.025, ha="left", fontsize=17)
