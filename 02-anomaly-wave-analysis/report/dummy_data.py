@@ -1,0 +1,196 @@
+"""BigQueryなしで動作確認するためのダミーデータ。
+
+中間テーブル（task_ii_i_sls_sum_weekly_adjustment）と同じ列のDataFrameを作り、
+集計SQL（sql/q1〜q7）と同じ形のDataFrameを pandas で導出する。
+実データの傾向を表すものではない。
+"""
+import numpy as np
+import pandas as pd
+
+from report_logic import BAND_LABELS, BU_ORDER, PEAK_NEAR_WEEKS, SEASONS, prepare
+
+BU_CODES = {"JP": "01", "CN": "03", "US": "04", "KR": "05", "EU": "07", "TW": "10"}
+DEPTS = ["11: WOMEN'S TOPS", "12: WOMEN'S BOTTOMS", "21: MEN'S TOPS", "22: MEN'S BOTTOMS",
+         "31: KIDS", "41: ACCESSORIES"]
+SEASON_START = {"26Sp": "2025-11-03", "26Su": "2025-12-01"}
+N_WEEKS = 26
+
+
+def _band(v):
+    if np.isnan(v):
+        return "欠損"
+    for limit, label in zip([0.5, 0.7, 0.9, 1.1, 1.3, 1.5, 2, 3, 5], BAND_LABELS):
+        if v < limit:
+            return label
+    return ">=5"
+
+
+def make_weekly(n_per_group=40, seed=0):
+    rng = np.random.default_rng(seed)
+    rows = []
+    for bu in BU_ORDER:
+        for yrssn in SEASONS:
+            weeks = pd.date_range(SEASON_START[yrssn], periods=N_WEEKS, freq="7D")
+            for i in range(n_per_group):
+                sid = f"{bu}-{yrssn}-{i:04d}"
+                dept = DEPTS[int(rng.integers(len(DEPTS)))]
+                scale = rng.lognormal(5.0, 0.8)
+                t = np.arange(N_WEEKS)
+                peak_at = rng.integers(8, 20)
+                qty = scale * np.exp(-((t - peak_at) / 7.0) ** 2) * rng.uniform(0.9, 1.1, N_WEEKS)
+                qty = np.round(qty, 1)
+                idx = np.ones(N_WEEKS)
+                kind = rng.choice(["flat", "spike", "ramp", "plain"], p=[0.2, 0.25, 0.25, 0.3])
+                if kind == "spike":
+                    pos = int(np.clip(peak_at + rng.integers(-2, 3), 0, N_WEEKS - 1))
+                    idx[pos] = rng.choice([0.4, 1.6, 2.5])
+                elif kind == "ramp":
+                    idx[:3] = rng.choice([0.6, 1.4], size=3)
+                elif kind == "flat":
+                    start = int(rng.integers(0, N_WEEKS - 4))
+                    idx[start:start + 4] = rng.choice([0.7, 1.3])
+                prom = np.zeros(N_WEEKS)
+                if rng.random() < 0.3:
+                    prom[rng.integers(0, N_WEEKS - 2):][:2] = 1
+                for w, q, a, p in zip(weeks, qty, idx, prom):
+                    rows.append(dict(
+                        bu_cd=BU_CODES[bu], bu_name=bu, sls_sum_id=sid, yrssn=yrssn, dept_cd_name=dept,
+                        snapshot_week=pd.Timestamp("2025-08-25"), sales_week=w, adjst_val=a, sls_qty=q,
+                        prom_perd=p, mkdn_rtio=0.0,
+                    ))
+    return derive(pd.DataFrame(rows))
+
+
+def derive(df):
+    """中間テーブルSQLの判定列（reason・ピーク関連）を pandas で再現する。"""
+    df = df.sort_values(["bu_cd", "sls_sum_id", "sales_week"]).reset_index(drop=True)
+    g = df.groupby("sls_sum_id", sort=False)
+    run_start = (g["adjst_val"].shift() != df["adjst_val"]) | (g["sales_week"].diff().dt.days != 7)
+    run_id = run_start.groupby(df["sls_sum_id"]).cumsum()
+    df["run_length"] = df.groupby(["sls_sum_id", run_id])["adjst_val"].transform("size")
+    df["index_band"] = df["adjst_val"].map(_band)
+    promo = (df.prom_perd.fillna(0) > 0) | (df.mkdn_rtio.fillna(0) > 0)
+    normal = (df.adjst_val > 0.9) & (df.adjst_val < 1.1)
+    df["reason"] = np.select(
+        [promo, df.adjst_val.isna(), normal, df.run_length >= 3],
+        ["限定・売変", "指数欠損", "通常範囲", "同値3週以上連続"], "意思入れ候補")
+    df["is_intent_candidate"] = df["reason"] == "意思入れ候補"
+    df["index_deviation"] = (df.adjst_val - 1).abs()
+    df["index_direction"] = np.select([df.adjst_val > 1, df.adjst_val < 1], ["上方", "下方"], "中立")
+    df["adjusted_plan_peak_qty"] = df.groupby("sls_sum_id")["sls_qty"].transform("max")
+    is_peak = df.sls_qty == df.adjusted_plan_peak_qty
+    df["peak_week_count"] = is_peak.groupby(df.sls_sum_id).transform("sum")
+    off = []
+    for _, grp in df.groupby("sls_sum_id", sort=False):
+        peaks = grp.sales_week[grp.sls_qty == grp.adjusted_plan_peak_qty].to_numpy()
+        for w in grp.sales_week.to_numpy():
+            d = (w - peaks).astype("timedelta64[D]").astype(int)
+            best = d[np.abs(d).argmin()]  # 同距離は前のピーク（早い週）を優先。SQLと同じ
+            off.append(best // 7)
+    df["weeks_from_peak"] = off
+    df["is_near_peak"] = df.weeks_from_peak.abs() <= PEAK_NEAR_WEEKS
+    df["is_peak_week"] = df.weeks_from_peak == 0
+    cand_near = (df.is_intent_candidate & df.is_near_peak).groupby(df.sls_sum_id).transform("any")
+    df["candidate_near_adjusted_peak"] = cand_near
+    return df
+
+
+def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dept=1):
+    """q1〜q7 と同じ形のDataFrame辞書。"""
+    w = make_weekly(n_per_group, seed)
+    key = ["bu_cd", "bu_name", "yrssn"]
+
+    def grid(cat, labels, order_col, with_candidate=False):
+        tot = w.groupby(key + ["sales_week"]).sls_sum_id.nunique().rename("total_sls_sum_cnt").reset_index()
+        cnt = w.groupby(key + ["sales_week", cat]).sls_sum_id.nunique().rename("sls_sum_cnt")
+        full = tot.merge(pd.DataFrame({cat: labels, order_col: range(1, len(labels) + 1)}), how="cross")
+        full = full.merge(cnt.reset_index(), on=key + ["sales_week", cat], how="left")
+        full["sls_sum_cnt"] = full["sls_sum_cnt"].fillna(0).astype(int)
+        if with_candidate:
+            qs = w.groupby(key + ["sales_week", cat]).sls_qty.sum().rename("sls_qty_sum")
+            qt = w.groupby(key + ["sales_week"]).sls_qty.sum().rename("total_sls_qty_sum")
+            full = full.merge(qs.reset_index(), on=key + ["sales_week", cat], how="left").merge(qt.reset_index(), on=key + ["sales_week"], how="left")
+            cq = w[w.reason == "意思入れ候補"]
+            cqs = cq.groupby(key + ["sales_week", cat]).sls_qty.sum().rename("candidate_sls_qty_sum")
+            cqt = cq.groupby(key + ["sales_week"]).sls_qty.sum().rename("total_candidate_sls_qty_sum")
+            full = full.merge(cqs.reset_index(), on=key + ["sales_week", cat], how="left").merge(cqt.reset_index(), on=key + ["sales_week"], how="left")
+            qcols = ["sls_qty_sum", "candidate_sls_qty_sum", "total_candidate_sls_qty_sum"]
+            full[qcols] = full[qcols].fillna(0)
+        if with_candidate:
+            cand = w[w.reason == "意思入れ候補"]
+            cc = cand.groupby(key + ["sales_week", cat]).sls_sum_id.nunique().rename("candidate_sls_sum_cnt")
+            ct = cand.groupby(key + ["sales_week"]).sls_sum_id.nunique().rename("total_candidate_sls_sum_cnt")
+            full = full.merge(cc.reset_index(), on=key + ["sales_week", cat], how="left")
+            full = full.merge(ct.reset_index(), on=key + ["sales_week"], how="left")
+            full[["candidate_sls_sum_cnt", "total_candidate_sls_sum_cnt"]] = \
+                full[["candidate_sls_sum_cnt", "total_candidate_sls_sum_cnt"]].fillna(0).astype(int)
+        return full
+
+    from report_logic import REASON_LABELS
+    frames = {
+        "index_band": grid("index_band", BAND_LABELS, "band_order", with_candidate=True),
+        "reason": grid("reason", REASON_LABELS, "reason_order"),
+    }
+    c = w[w.is_intent_candidate]
+    edges = [0, .5, .7, .9, 1.1, 1.3, 1.5, 2, 3, 5, np.inf]
+    labels = ["<0.5", "0.5-0.7", "0.7-0.9", "0.9-1.1", "1.1-1.3", "1.3-1.5", "1.5-2", "2-3", "3-5", ">=5"]
+    c = c.assign(adjst_band=pd.cut(c.adjst_val, edges, labels=labels, right=False).astype(str))
+    c_all = pd.concat([c, c.assign(bu_cd="99", bu_name="全事業")])
+    frames["direction"] = c_all.groupby(key + ["index_direction", "adjst_band"]).agg(
+        candidate_week_cnt=("sls_sum_id", "size"), candidate_sls_sum_cnt=("sls_sum_id", "nunique"),
+        adjst_p25=("adjst_val", lambda s: s.quantile(.25)),
+        adjst_p50=("adjst_val", "median"),
+        adjst_p75=("adjst_val", lambda s: s.quantile(.75))).reset_index()
+    wk = c.groupby(key + ["sls_sum_id"]).size().rename("n").reset_index()
+    wk["candidate_weeks_bucket"] = pd.cut(wk.n, [0, 1, 2, 4, np.inf], labels=["1週", "2週", "3-4週", "5週以上"]).astype(str)
+    wk_all = pd.concat([wk, wk.assign(bu_cd="99", bu_name="全事業")])
+    frames["weeks_dist"] = wk_all.groupby(key + ["candidate_weeks_bucket"]).size().rename("candidate_sls_sum_cnt").reset_index()
+    frames["peak_offset"] = w.groupby(key + ["weeks_from_peak"]).apply(
+        lambda d: pd.Series(dict(
+            candidate_up_cnt=int((d.is_intent_candidate & (d.index_direction == "上方")).sum()),
+            candidate_down_cnt=int((d.is_intent_candidate & (d.index_direction == "下方")).sum()),
+            candidate_week_cnt=int(d.is_intent_candidate.sum()),
+            nonpromo_week_cnt=int((d.reason != "限定・売変").sum()), promo_week_cnt=int((d.reason == "限定・売変").sum()),
+            normal_week_cnt=int((d.reason == "通常範囲").sum()), flat_week_cnt=int((d.reason == "同値3週以上連続").sum()),
+            missing_week_cnt=int((d.reason == "指数欠損").sum()), total_week_cnt=len(d))),
+        include_groups=False).reset_index()
+    per = w.groupby(key + ["dept_cd_name", "sls_sum_id"]).agg(
+        candidate_week_cnt=("is_intent_candidate", "sum"), week_cnt=("sls_qty", "size"),
+        total_sls_qty=("sls_qty", "sum"), candidate_near_peak=("candidate_near_adjusted_peak", "first"),
+        peak_week_count=("peak_week_count", "first"), mean_dev=("index_deviation", "mean")).reset_index()
+    ups = c[c.index_direction == "上方"].groupby("sls_sum_id").size()
+    downs = c[c.index_direction == "下方"].groupby("sls_sum_id").size()
+    per["up_w"] = per.sls_sum_id.map(ups).fillna(0)
+    per["down_w"] = per.sls_sum_id.map(downs).fillna(0)
+    frames["summary"] = per.groupby(key + ["dept_cd_name"]).apply(
+        lambda d: pd.Series(dict(
+            sls_sum_cnt=len(d), candidate_sls_sum_cnt=int((d.candidate_week_cnt > 0).sum()),
+            candidate_near_peak_sls_sum_cnt=int(d.candidate_near_peak.sum()),
+            up_sls_sum_cnt=int((d.up_w > 0).sum()), down_sls_sum_cnt=int((d.down_w > 0).sum()),
+            both_sls_sum_cnt=int(((d.up_w > 0) & (d.down_w > 0)).sum()),
+            multi_peak_sls_sum_cnt=int((d.peak_week_count > 1).sum()),
+            candidate_week_cnt=int(d.candidate_week_cnt.sum()), total_week_cnt=int(d.week_cnt.sum()),
+            total_sls_qty=d.total_sls_qty.sum(),
+            candidate_sls_qty=d.total_sls_qty[d.candidate_week_cnt > 0].sum(),
+            median_candidate_deviation=d.mean_dev[d.candidate_week_cnt > 0].median())),
+        include_groups=False).reset_index()
+    frames["dept_reason"] = w.groupby(key + ["dept_cd_name", "sales_week"]).apply(
+        lambda d: pd.Series(dict(
+            sls_sum_cnt=d.sls_sum_id.nunique(),
+            candidate_sls_sum_cnt=d.sls_sum_id[d.reason == "意思入れ候補"].nunique(),
+            promo_sls_sum_cnt=d.sls_sum_id[d.reason == "限定・売変"].nunique(),
+            flat_sls_sum_cnt=d.sls_sum_id[d.reason == "同値3週以上連続"].nunique(),
+            normal_sls_sum_cnt=d.sls_sum_id[d.reason == "通常範囲"].nunique())),
+        include_groups=False).reset_index()
+    if top_n > 0:
+        agg = w.groupby(key + ["dept_cd_name", "sls_sum_id"]).sls_qty.agg(
+            "sum" if rank_by == "total" else "max").rename("rank_qty").reset_index()
+        agg = agg.sort_values(["rank_qty", "sls_sum_id"], ascending=[False, True])
+        if top_n_per_dept > 0:
+            agg = agg[agg.groupby(["bu_cd", "yrssn", "dept_cd_name"]).cumcount() < top_n_per_dept]
+        agg["qty_rank"] = agg.groupby(["bu_cd", "yrssn"]).cumcount() + 1
+        top = agg[agg.qty_rank <= top_n]
+        frames["detail"] = top.merge(
+            w[["bu_cd", "yrssn", "sls_sum_id", "sales_week", "sls_qty", "adjst_val", "reason",
+               "is_intent_candidate", "is_peak_week", "is_near_peak"]], on=["bu_cd", "yrssn", "sls_sum_id"])
+    return {k: prepare(k, v) for k, v in frames.items()}

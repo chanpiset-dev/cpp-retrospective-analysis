@@ -1,0 +1,498 @@
+"""②-i レポートの図（Matplotlib）。1関数＝1ページ（Figureを返す）。事業(bu_name) × シーズン(yrssn)で並べる。"""
+import os
+import textwrap
+
+import matplotlib
+import numpy as np
+import pandas as pd
+from matplotlib import font_manager
+from matplotlib import pyplot as plt
+from matplotlib.colors import PowerNorm
+
+import report_logic as rl
+
+A3_LANDSCAPE = (16.54, 11.69)
+FONT_CANDIDATES = ["IPAexGothic", "IPAGothic", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic",
+                   "Meiryo", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "TakaoGothic"]
+UP_COLOR, DOWN_COLOR = "#d55e00", "#0072b2"
+LINE_QTY, LINE_IDX = "#4c78a8", "#e45756"
+CAND_COLOR, PROMO_COLOR, PEAK_COLOR = "#f2c200", "#8e6bbf", "#000000"
+MUTED = "#5f6c7b"
+MIN_N = 5  # 部門ヒートマップで、集約数がこれ未満のセルは灰色にする
+
+
+def setup_font():
+    """日本語フォントを設定する。見つからなければエラーにする（文字化け防止）。"""
+    try:
+        import japanize_matplotlib  # noqa: F401  IPAexGothic同梱
+    except ImportError:
+        pass
+    path = os.environ.get("REPORT_FONT_PATH", "")
+    if path and os.path.exists(path):
+        font_manager.fontManager.addfont(path)
+        name = font_manager.FontProperties(fname=path).get_name()
+        matplotlib.rcParams.update({"font.family": name, "axes.unicode_minus": False})
+        return name
+    installed = {f.name for f in font_manager.fontManager.ttflist}
+    for name in [os.environ.get("REPORT_FONT", ""), *FONT_CANDIDATES]:
+        if name in installed:
+            matplotlib.rcParams.update({"font.family": name, "pdf.fonttype": 42, "axes.unicode_minus": False})
+            return name
+    raise RuntimeError("日本語フォントが見つかりません。japanize-matplotlibを入れるか REPORT_FONT_PATH を指定してください")
+
+
+FOOTER_EXTRA = ""  # notebookから元テーブル名・評価期間などを渡す
+PRIORITY_NOTE = "判定の優先順位: 限定・売変 > 指数欠損 > 通常範囲(0.9<値<1.1) > 同値3週以上連続 > 意思入れ候補（確定ラベルではない）。評価断面 if_mt_oprn_date=2025-08-25。"
+
+
+def _finish(fig, right=1.0):
+    fig.text(0.02, 0.008, PRIORITY_NOTE + (" " + FOOTER_EXTRA if FOOTER_EXTRA else ""), fontsize=7, color=MUTED, ha="left")
+    fig.tight_layout(rect=(0, 0.02, right, 0.94))
+
+
+def _txt(v, vmax):
+    """濃いセルは白、薄いセルは黒の文字色。"""
+    return "white" if vmax and v / vmax > 0.6 else "#1f2933"
+
+
+def _grid(rows, title, subtitle="", figsize=None, cols=rl.SEASONS, **kw):
+    figsize = figsize or (A3_LANDSCAPE[0], max(6.0, 2.1 * len(rows) + 1.4))  # 事業が増えるとページも大きくなる
+    fig, axes = plt.subplots(len(rows), len(cols), figsize=figsize, squeeze=False, **kw)
+    fig.suptitle(title, fontsize=15, fontweight="bold", x=0.02, ha="left")
+    if subtitle:
+        fig.text(0.02, 0.945, subtitle, fontsize=9, color=MUTED, ha="left")
+    return fig, axes
+
+
+def _rows(frame, with_total=True):
+    return rl.bu_list(frame) + ([rl.TOTAL] if with_total else [])
+
+
+def _empty(ax, text="データなし"):
+    ax.text(0.5, 0.5, text, ha="center", va="center", color=MUTED, transform=ax.transAxes)
+    ax.set_xticks([])
+    ax.set_yticks([])
+
+
+def page_week_heatmaps(frame, category, order, title, cmap, count_note, count_col="sls_sum_cnt",
+                       total_col="total_sls_sum_cnt", size_label="集約数", subtitle_head="セルの数字は、その週の対象集約に占める割合（%）。色は平方根スケール（小さい値も見えやすい）。",
+                       full_scale=True):
+    """週 × 区分のヒートマップ。行=事業(+全事業)、列=シーズン。セルは週内割合（%）。"""
+    data = rl.with_total_ratio(frame, category, order, count_col, total_col)
+    vmax = 1.0 if full_scale else max(0.05, float(np.ceil(data.ratio.max() * 20) / 20))
+    rows = _rows(frame)
+    fig, axes = _grid(rows, title, f"{subtitle_head}{count_note}", figsize=(A3_LANDSCAPE[0], max(7.0, 0.30 * len(order) * len(rows) + 1.6)),
+                      constrained_layout=False)
+    for i, bu in enumerate(rows):
+        for j, ssn in enumerate(rl.SEASONS):
+            ax = axes[i][j]
+            sub = data[(data.bu_name == bu) & (data.yrssn == ssn)]
+            if sub.empty:
+                _empty(ax)
+                continue
+            pv = sub.pivot_table(index="category", columns="sales_week", values="ratio", observed=False).reindex(order)
+            tot = sub.drop_duplicates("sales_week").set_index("sales_week")["total_sls_sum_cnt"]
+            ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap=cmap, norm=PowerNorm(0.5, vmin=0, vmax=vmax))
+            for (r, c), v in np.ndenumerate(pv.to_numpy()):
+                if v >= 0.005:
+                    ax.text(c, r, f"{v * 100:.0f}", ha="center", va="center", fontsize=4.5,
+                            color="white" if v > 0.36 * vmax else "#1f2933")
+            ax.set_yticks(range(len(order)), order, fontsize=6)
+            ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=5)
+            ax.set_title(f"{bu} × {ssn}（{size_label} 最大 {int(tot.max()):,}）", fontsize=8, loc="left")
+    _finish(fig)
+    return fig
+
+
+def page_index_heatmaps(frame, metric="cnt"):
+    """図1（metric="cnt": 集約数の割合）/ 図1q（metric="qty": 補正後計画数量の割合）。"""
+    if metric == "qty":
+        return page_week_heatmaps(
+            frame, "index_band", rl.BAND_LABELS, "図1q 週 × adjst_val区分：計画数量ベース（事業×シーズン別）", "YlOrRd",
+            "月曜始まりの販売週。区分の境界は左閉右開。数量の小さい立ち上がり期に指数が大きい集約は、図1（集約数）より薄く出る。",
+            count_col="sls_qty_sum", total_col="total_sls_qty_sum", size_label="週の計画数量",
+            subtitle_head="セルの数字は、その週の補正後計画数量(sls_qty)合計に占める割合（%）。色は平方根スケール。")
+    return page_week_heatmaps(
+        frame, "index_band", rl.BAND_LABELS, "図1 週 × adjst_val区分：集約数ベース（事業×シーズン別）", "YlOrRd",
+        "月曜始まりの販売週。区分の境界は左閉右開。")
+
+
+def page_index_candidate_heatmaps(frame, denominator="all", metric="cnt"):
+    """図1b: 意思入れ候補の週だけを、週 × adjst_val区分で数える。限定・売変などに隠れない「真」の意思入れ状況を見る。
+
+    denominator="all": 分母はその週の全集約（図1と同じ。図1bのセル <= 図1のセル）。
+    denominator="candidate": 分母はその週の意思入れ候補の集約（候補の中での内訳）。
+    """
+    order = [b for b in rl.BAND_LABELS if b != "欠損"]
+    qty = metric == "qty"
+    unit = "計画数量" if qty else "集約"
+    if denominator == "all":
+        total_col, size_label = ("total_sls_qty_sum", "週の計画数量") if qty else ("total_sls_sum_cnt", "集約数")
+        head = f"色は平方根スケール。セルの数字は、その週の全対象{unit}に占める『意思入れ候補』の割合（%）。図1{'q' if qty else ''}と同じ分母なので、同じセル以下になる。"
+    elif denominator == "candidate":
+        total_col, size_label = ("total_candidate_sls_qty_sum", "週内の候補数量の最大") if qty else ("total_candidate_sls_sum_cnt", "週内の最大候補数")
+        head = f"色は平方根スケール。セルの数字は、その週の『意思入れ候補』の{unit}のうち、各区分が占める割合（%）。列の合計が100%。"
+    else:
+        raise ValueError("denominator は 'all' または 'candidate'")
+    return page_week_heatmaps(
+        frame, "index_band", order, f"図1b{'q' if qty else ''} 週 × adjst_val区分：意思入れ候補のみ・{'計画数量' if qty else '集約数'}ベース（事業×シーズン別）", "YlOrRd",
+        "候補=限定・売変、通常範囲(0.9<値<1.1)、同値3週以上連続のいずれにも当たらない週。色の上限は全パネル共通。",
+        count_col="candidate_sls_qty_sum" if qty else "candidate_sls_sum_cnt", total_col=total_col, size_label=size_label,
+        subtitle_head=head, full_scale=False)
+
+
+def page_index_qty_abs(frame, candidate_only=False):
+    """図1qa / 図1bqa: 週 × adjst_val区分の実数量(sls_qty合計)。割合ではないので立ち上がり期とピークを比較できる。
+
+    セルに数字は書かず、グラデーションバーで読む。色は事業(行)ごとに2シーズン共通、平方根スケール。
+    """
+    order = [b for b in rl.BAND_LABELS if b != "欠損"] if candidate_only else rl.BAND_LABELS
+    col = "candidate_sls_qty_sum" if candidate_only else "sls_qty_sum"
+    f = frame[["bu_name", "yrssn", "sales_week", "index_band", col]].rename(columns={"index_band": "category", col: "qty"})
+    allbu = f.groupby(["yrssn", "sales_week", "category"], as_index=False)["qty"].sum().assign(bu_name=rl.TOTAL)
+    data = pd.concat([f, allbu[f.columns]], ignore_index=True)
+    rows = _rows(frame)
+    norms = []
+    what = "意思入れ候補のみ" if candidate_only else "全集約"
+    fig, axes = _grid(rows, f"図1{'b' if candidate_only else ''}qa 週 × adjst_val区分：実数量（補正後計画数量 sls_qty 合計・{what}）",
+                      "セルの色は各区分の週の計画数量の合計（割合ではない）。色の範囲は事業ごとに2シーズン共通で、右のバーで読む（平方根スケール）。"
+                      "立ち上がり期とピークの規模の違いを見るための図。",
+                      figsize=(A3_LANDSCAPE[0], max(7.0, 0.30 * len(order) * len(rows) + 1.6)), constrained_layout=False)
+    for i, bu in enumerate(rows):
+        sub_bu = data[data.bu_name == bu]
+        vmax = max(1.0, float(sub_bu.qty.max())) if not sub_bu.empty else 1.0
+        for j, ssn in enumerate(rl.SEASONS):
+            ax = axes[i][j]
+            sub = sub_bu[sub_bu.yrssn == ssn]
+            if sub.empty:
+                _empty(ax)
+                continue
+            pv = sub.pivot_table(index="category", columns="sales_week", values="qty", aggfunc="sum", observed=False).reindex(order).fillna(0)
+            im = ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap="YlOrRd", norm=PowerNorm(0.5, vmin=0, vmax=vmax))
+            ax.set_yticks(range(len(order)), order, fontsize=6)
+            ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=5)
+            ax.set_title(f"{bu} × {ssn}（色の最大 {vmax:,.0f}）", fontsize=8, loc="left")
+        norms.append((i, vmax))
+    _finish(fig, right=0.95)
+    for i, vmax in norms:
+        p0, p1 = axes[i][0].get_position(), axes[i][-1].get_position()
+        cax = fig.add_axes([0.955, p1.y0, 0.01, p1.height])
+        cb = fig.colorbar(plt.cm.ScalarMappable(norm=PowerNorm(0.5, vmin=0, vmax=vmax), cmap="YlOrRd"), cax=cax)
+        cb.set_label("数量", fontsize=7)
+        cb.ax.tick_params(labelsize=6)
+    return fig
+
+
+def page_reason_heatmaps(frame):
+    return page_week_heatmaps(
+        frame, "reason", rl.REASON_LABELS, "図2 週 × 判定区分（事業×シーズン別）", "Blues",
+        "意思入れ候補は、通常範囲・同値3週以上連続・限定売変のいずれにも当たらない指数の週（確定ラベルではない）。")
+
+
+def page_candidate_direction(direction):
+    """意思入れ候補週のadjst_val区分別の件数。行=事業(+全事業)、列=シーズン。"""
+    bands = rl.ADJST_BANDS
+    rows = _rows(direction)
+    fig, axes = _grid(rows, "図3 意思入れ候補週の方向・大きさ（事業×シーズン別）",
+                      "棒は候補週数（集約×週）。青=下方（<0.9）、橙=上方（>1.1）。棒上の数字はその区分のadjst_valの中央値。"
+                      "全事業は事業別の中央値を合算せず、全事業の候補週から直接求めた中央値。")
+    for i, bu in enumerate(rows):
+        for j, ssn in enumerate(rl.SEASONS):
+            ax = axes[i][j]
+            sub = direction[(direction.yrssn == ssn) & (direction.bu_name == bu)]
+            if sub.empty:
+                _empty(ax)
+                continue
+            g = sub.groupby("adjst_band").agg(n=("candidate_week_cnt", "sum"), p50=("adjst_p50", "median")).reindex(bands)
+            cnt = g.n.fillna(0)
+            colors = [DOWN_COLOR if b in ("<0.5", "0.5-0.7", "0.7-0.9") else UP_COLOR for b in bands]
+            ax.bar(range(len(bands)), cnt.to_numpy(), color=colors)
+            for k, b in enumerate(bands):
+                if cnt[b] > 0:
+                    ax.text(k, cnt[b], f"{g.p50[b]:.2f}", ha="center", va="bottom", fontsize=6)
+            ax.set_ylim(0, max(1, cnt.max()) * 1.15)
+            ax.set_xticks(range(len(bands)), bands, fontsize=7)
+            ax.tick_params(axis="y", labelsize=6)
+            ax.set_title(f"{bu} × {ssn}（候補 {int(cnt.sum()):,} 週）", fontsize=8, loc="left")
+    _finish(fig)
+    return fig
+
+
+def page_candidate_weeks(weeks_dist):
+    """図8: 意思入れ候補のある集約の候補週数の分布（シェア）。行=事業(+全事業)、列=シーズン。"""
+    rows = _rows(weeks_dist)
+    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=(A3_LANDSCAPE[0], max(5.0, 0.9 * len(rows) + 2.2)), squeeze=False)
+    fig.suptitle("図8 意思入れ候補のある集約の候補週数の分布", fontsize=15, fontweight="bold", x=0.02, ha="left")
+    fig.text(0.02, 0.92, "各行=候補ありの集約を100%とした構成比。候補が1週だけの集約（単発）と、5週以上続く集約（常態的に判定外）を区別する。括弧内は候補あり集約数。",
+             fontsize=9, color=MUTED, ha="left")
+    colors = ["#f6d7b0", "#f0a868", "#e8743b", "#a8421a"]
+    for ax, ssn in zip(axes[0], rl.SEASONS):
+        sub = weeks_dist[weeks_dist.yrssn == ssn]
+        pv = sub.pivot_table(index="bu_name", columns="candidate_weeks_bucket", values="candidate_sls_sum_cnt", aggfunc="sum")
+        pv = pv.reindex(index=rows, columns=rl.WEEKS_BUCKETS).fillna(0)
+        tot = pv.sum(axis=1)
+        share = pv.div(tot.replace(0, np.nan), axis=0).fillna(0)
+        left = np.zeros(len(rows))
+        for col, color in zip(rl.WEEKS_BUCKETS, colors):
+            ax.barh(range(len(rows)), share[col], left=left, color=color, label=col)
+            for k, v in enumerate(share[col]):
+                if v >= 0.06:
+                    ax.text(left[k] + v / 2, k, f"{v * 100:.0f}%", ha="center", va="center", fontsize=7)
+            left += share[col].to_numpy()
+        ax.set_yticks(range(len(rows)), [f"{r} ({int(t):,})" for r, t in zip(rows, tot)], fontsize=8)
+        ax.invert_yaxis()
+        ax.set_xlim(0, 1)
+        ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
+        ax.set_title(ssn, fontsize=10, loc="left")
+        ax.legend(fontsize=7, ncol=4, loc="upper center", bbox_to_anchor=(0.5, -0.08), title="候補週数", title_fontsize=7)
+    fig.text(0.02, 0.008, PRIORITY_NOTE + (" " + FOOTER_EXTRA if FOOTER_EXTRA else ""), fontsize=7, color=MUTED, ha="left")
+    fig.tight_layout(rect=(0, 0.02, 1, 0.9))
+    return fig
+
+
+def page_dept_direction(summary):
+    """図6b: 部門別に、候補のある集約の方向の内訳（上方のみ/下方のみ/両方）。全事業合算、部門コード順。"""
+    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=A3_LANDSCAPE, squeeze=False)
+    fig.suptitle("図6b 部門別の候補の方向（上方のみ／下方のみ／両方）", fontsize=15, fontweight="bold", x=0.02, ha="left")
+    fig.text(0.02, 0.945, "各行=候補あり集約を100%とした構成比（全事業合算）。上方のみ=候補週がすべて上方、下方のみ=すべて下方、両方=上方・下方の候補週が両方ある。括弧内は候補あり集約数。",
+             fontsize=9, color=MUTED, ha="left")
+    parts = [("上方のみ", UP_COLOR), ("下方のみ", DOWN_COLOR), ("両方", "#8a8f98")]
+    for ax, ssn in zip(axes[0], rl.SEASONS):
+        d = summary[summary.yrssn == ssn].groupby("dept_cd_name")[["candidate_sls_sum_cnt", "up_sls_sum_cnt", "down_sls_sum_cnt", "both_sls_sum_cnt"]].sum()
+        d = d[d.candidate_sls_sum_cnt > 0].sort_index()
+        if d.empty:
+            _empty(ax)
+            continue
+        share = pd.DataFrame({"上方のみ": d.up_sls_sum_cnt - d.both_sls_sum_cnt, "下方のみ": d.down_sls_sum_cnt - d.both_sls_sum_cnt,
+                              "両方": d.both_sls_sum_cnt}).div(d.candidate_sls_sum_cnt, axis=0)
+        left = np.zeros(len(d))
+        for name, color in parts:
+            ax.barh(range(len(d)), share[name], left=left, color=color, label=name)
+            for k, v in enumerate(share[name]):
+                if v >= 0.08:
+                    ax.text(left[k] + v / 2, k, f"{v * 100:.0f}%", ha="center", va="center", fontsize=6, color="white")
+            left += share[name].to_numpy()
+        ax.set_yticks(range(len(d)), [f"{n} ({int(c):,})" for n, c in zip(d.index, d.candidate_sls_sum_cnt)], fontsize=6)
+        ax.invert_yaxis()
+        ax.set_xlim(0, 1)
+        ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
+        ax.set_title(ssn, fontsize=10, loc="left")
+        ax.legend(fontsize=7, ncol=3, loc="upper center", bbox_to_anchor=(0.5, -0.04))
+    _finish(fig)
+    return fig
+
+
+def _offset_data(peak_offset, bu, ssn, xs):
+    sub = peak_offset[peak_offset.yrssn == ssn]
+    if bu != rl.TOTAL:
+        sub = sub[sub.bu_name == bu]
+    if sub.empty:
+        return None
+    cols = [c for c in sub.columns if c.endswith("_cnt")]
+    return sub.groupby("weeks_from_peak")[cols].sum().reindex(xs).fillna(0)
+
+
+def page_peak_offset(peak_offset, span=8):
+    """最も近いピーク週からの距離別の意思入れ候補週率。分母は限定・売変を除く週。±2週が近傍。"""
+    rows = _rows(peak_offset)
+    fig, axes = _grid(rows, "図4 ピーク周辺の意思入れ候補率（事業×シーズン別）",
+                  "【計算】候補率 = 分子 ÷ 分母（集約×週のレコード単位、横軸の距離ごとに集計）。"
+                  "分子=意思入れ候補のレコード数（橙=上方、青=下方）。"
+                  "分母=全レコード数"
+                  f"数字=率（%）。横軸=最も近いピーク週との差（週、負=前）。灰色帯=ピーク近傍（±{rl.PEAK_NEAR_WEEKS}週）。")
+    xs = np.arange(-span, span + 1)
+    for i, bu in enumerate(rows):
+        for j, ssn in enumerate(rl.SEASONS):
+            ax = axes[i][j]
+            g = _offset_data(peak_offset, bu, ssn, xs)
+            if g is None:
+                _empty(ax)
+                continue
+            den = g.classified_week_cnt.replace(0, np.nan)
+            up, down = (g.candidate_up_cnt / den).fillna(0), (g.candidate_down_cnt / den).fillna(0)
+            ax.axvspan(-rl.PEAK_NEAR_WEEKS - .5, rl.PEAK_NEAR_WEEKS + .5, color="#e6e9ee", zorder=0)
+            ax.bar(xs, up, color=UP_COLOR, label="上方")
+            ax.bar(xs, down, bottom=up, color=DOWN_COLOR, label="下方")
+            for x, r in zip(xs, up + down):
+                if r > 0:
+                    ax.text(x, r, f"{r * 100:.0f}", ha="center", va="bottom", fontsize=5)
+            near = g.loc[-rl.PEAK_NEAR_WEEKS:rl.PEAK_NEAR_WEEKS]
+            nd = near.classified_week_cnt.sum()
+            rate = near.candidate_week_cnt.sum() / nd if nd else np.nan
+            ax.set_xticks(xs)
+            ax.set_ylim(0, max(0.05, float((up + down).max()) * 1.18))
+            ax.yaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
+            ax.tick_params(labelsize=6)
+            ax.set_title(f"{bu} × {ssn}（近傍の候補率 {rate * 100:.0f}%、分母 {int(nd):,} 集約×週）", fontsize=8, loc="left")
+            if i == 0 and j == 0:
+                ax.legend(fontsize=6, loc="upper right")
+    _finish(fig)
+    return fig
+
+
+REASON_COLORS = {"限定・売変": "#8a6bbf", "通常範囲": "#b8c4d6", "同値3週以上連続": "#e0c46c", "意思入れ候補": "#e8743b", "指数欠損": "#999999"}
+REASON_COLS = {"限定・売変": "promo_week_cnt", "通常範囲": "normal_week_cnt", "同値3週以上連続": "flat_week_cnt",
+               "意思入れ候補": "candidate_week_cnt", "指数欠損": "missing_week_cnt"}
+
+
+def page_peak_offset_reason(peak_offset, span=8):
+    """図4b: ピークからの距離別の判定区分の内訳（全週が分母、%の積み上げ）。"""
+    rows = _rows(peak_offset)
+    fig, axes = _grid(rows, "図4b ピーク周辺の判定区分の内訳（事業×シーズン別）",
+                      "【分母=その距離の全週】積み上げ棒=判定区分の構成比（%）。ピーク週で限定・売変（紫）がどれだけ占めるかを見て、図4の分母の違いを確認する。"
+                      f"灰色帯=ピーク近傍（±{rl.PEAK_NEAR_WEEKS}週）。")
+    xs = np.arange(-span, span + 1)
+    for i, bu in enumerate(rows):
+        for j, ssn in enumerate(rl.SEASONS):
+            ax = axes[i][j]
+            g = _offset_data(peak_offset, bu, ssn, xs)
+            if g is None:
+                _empty(ax)
+                continue
+            tot = g.total_week_cnt.replace(0, np.nan)
+            ax.axvspan(-rl.PEAK_NEAR_WEEKS - .5, rl.PEAK_NEAR_WEEKS + .5, color="#e6e9ee", zorder=0)
+            bottom = np.zeros(len(xs))
+            for name, col in REASON_COLS.items():
+                v = (g[col] / tot).fillna(0).to_numpy()
+                ax.bar(xs, v, bottom=bottom, color=REASON_COLORS[name], label=name)
+                bottom += v
+            ax.set_xticks(xs)
+            ax.set_ylim(0, 1)
+            ax.yaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
+            ax.tick_params(labelsize=6)
+            ax.set_title(f"{bu} × {ssn}", fontsize=8, loc="left")
+            if i == 0 and j == 0:
+                ax.legend(fontsize=6, loc="lower right", ncol=2)
+    _finish(fig)
+    return fig
+
+
+def page_top_n(detail, bu_name, yrssn, n_cols=3, adjst_cap=5.0):
+    """計画数量が大きい上位N集約の推移。1ページ＝1事業×1シーズン。"""
+    sub = detail[(detail.bu_name == bu_name) & (detail.yrssn == yrssn)].copy()
+    for col in ("is_intent_candidate", "is_peak_week", "is_near_peak"):
+        sub[col] = sub[col].fillna(False).astype(bool)
+    ids = sub.drop_duplicates("sls_sum_id").sort_values("qty_rank")
+    n = len(ids)
+    if n == 0:
+        return None
+    n_rows = -(-n // n_cols)
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(A3_LANDSCAPE[0], 2.9 * n_rows + 1.8), squeeze=False)
+    height = fig.get_figheight()
+    fig.suptitle(f"図5 上位{n}集約の推移：{bu_name} × {yrssn}", fontsize=15, fontweight="bold", x=0.02, y=1 - 0.1 / height, ha="left")
+    fig.text(0.02, 1 - 0.55 / height, textwrap.fill("青=補正後計画数量（左軸、0始まり）、赤=adjst_val（右軸、0始まり、点線=1.0）。★=ピーク週、黄●=意思入れ候補、紫◆=限定・売変。"
+             f"灰色帯=ピーク近傍（±2週）。部門が重ならないよう部門ごとに上位を取る設定あり。adjst_valが{adjst_cap:g}を超える集約は、右軸の1超をlog表示（目盛は元の値）。", 80), fontsize=9, color=MUTED, ha="left", va="top")
+    for ax in axes.ravel():
+        ax.axis("off")
+    for ax, (_, row) in zip(axes.ravel(), ids.iterrows()):
+        ax.axis("on")
+        d = sub[sub.sls_sum_id == row.sls_sum_id].sort_values("sales_week")
+        near = d[d.is_near_peak]
+        if not near.empty:
+            ax.axvspan(near.sales_week.min() - pd.Timedelta(days=3), near.sales_week.max() + pd.Timedelta(days=3),
+                       color="#e6e9ee", zorder=0)
+        ax.plot(d.sales_week, d.sls_qty, color=LINE_QTY, lw=1.2)
+        peak = d[d.is_peak_week]
+        ax.scatter(peak.sales_week, peak.sls_qty, marker="*", s=60, color=PEAK_COLOR, zorder=5)
+        ax2 = ax.twinx()
+        ax2.plot(d.sales_week, d.adjst_val, color=LINE_IDX, lw=1, alpha=.8)
+        ax2.axhline(1.0, color=LINE_IDX, lw=.5, ls=":")
+        ax.set_ylim(0, d.sls_qty.max() * 1.1)
+        amax = max(1.5, d.adjst_val.max() * 1.08)
+        if d.adjst_val.max() > adjst_cap:
+            ax2.set_yscale("symlog", linthresh=1.0, linscale=1.0)
+            ticks = [t for t in (0, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000) if t <= amax]
+            ax2.set_yticks(ticks, [f"{t:g}" for t in ticks])
+        ax2.set_ylim(0, amax)
+        cand = d[d.is_intent_candidate.astype(bool)]
+        promo = d[d.reason == "限定・売変"]
+        ax2.scatter(cand.sales_week, cand.adjst_val, s=18, color=CAND_COLOR, edgecolor="k", lw=.4, zorder=6)
+        ax2.scatter(promo.sales_week, promo.adjst_val, s=9, marker="D", color=PROMO_COLOR, alpha=.7, zorder=6)
+        ax.set_title(f"#{int(row.qty_rank)} {row.sls_sum_id}\n{row.dept_cd_name}  計画数量 {row.rank_qty:,.0f}", fontsize=6.5, loc="left")
+        ax.tick_params(labelsize=5)
+        ax2.tick_params(labelsize=5)
+        ax.set_xticks(d.sales_week.iloc[::4], [f"{w:%m/%d}" for w in d.sales_week.iloc[::4]], rotation=45)
+    fig.text(0.02, 0.008, PRIORITY_NOTE + (" " + FOOTER_EXTRA if FOOTER_EXTRA else ""), fontsize=7, color=MUTED, ha="left")
+    fig.tight_layout(rect=(0, 0.02, 1, 1 - 1.1 / height))
+    return fig
+
+
+def page_summary(summary):
+    """表F（事業×シーズン）をヒートマップで見せる。数値表は report_logic.summarize を表示する。"""
+    s = rl.summarize(summary)
+    bus = rl.bu_list(s)
+    metrics = [("候補あり集約率", "意思入れ候補あり集約率"), ("ピーク近傍に候補あり率", "ピーク近傍に候補がある集約率"),
+               ("候補週率", "候補週率（全週に占める）"), ("候補あり数量シェア", "候補あり集約の計画数量シェア")]
+    fig, axes = plt.subplots(1, len(metrics), figsize=(A3_LANDSCAPE[0], max(4.5, 0.75 * len(bus) + 2.5)), squeeze=False)
+    fig.suptitle("表F 事業×シーズン別サマリー", fontsize=15, fontweight="bold", x=0.02, ha="left")
+    for ax, (col, label) in zip(axes[0], metrics):
+        pv = s.pivot(index="bu_name", columns="yrssn", values=col).reindex(index=bus, columns=rl.SEASONS)
+        im = ax.imshow(pv.to_numpy(dtype=float), cmap="Blues", vmin=0, vmax=max(0.01, np.nanmax(pv.to_numpy(dtype=float))))
+        for (r, c), v in np.ndenumerate(pv.to_numpy(dtype=float)):
+            if not np.isnan(v):
+                ax.text(c, r, f"{v * 100:.0f}%", ha="center", va="center", fontsize=9, color=_txt(v, np.nanmax(pv.to_numpy(dtype=float))))
+        ax.set_xticks(range(len(rl.SEASONS)), rl.SEASONS)
+        ax.set_yticks(range(len(bus)), bus)
+        ax.set_title(label, fontsize=9)
+    _finish(fig)
+    fig.subplots_adjust(bottom=0.12)
+    return fig
+
+
+def _dept_matrix(summary, numerator, denominator, season):
+    s = summary[summary.yrssn == season]
+    num = s.pivot_table(index="dept_cd_name", columns="bu_name", values=numerator, aggfunc="sum")
+    den = s.pivot_table(index="dept_cd_name", columns="bu_name", values=denominator, aggfunc="sum")
+    cols = [b for b in rl.BU_ORDER if b in den.columns]
+    n = s.pivot_table(index="dept_cd_name", columns="bu_name", values="sls_sum_cnt", aggfunc="sum")
+    return (num / den).reindex(columns=cols), n.reindex(columns=cols), den.reindex(columns=cols)
+
+
+def page_dept_heatmaps(summary, numerator="candidate_sls_sum_cnt", denominator="sls_sum_cnt",
+                       title="図6 部門×事業の意思入れ候補あり集約率", note="候補あり集約数 ÷ 集約数"):
+    """部門 × 事業。列=シーズンごとのパネル。セルは率と分母、分母が MIN_N 未満は灰色。"""
+    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=A3_LANDSCAPE, squeeze=False)
+    fig.suptitle(title, fontsize=15, fontweight="bold", x=0.02, ha="left")
+    fig.text(0.02, 0.945, f"率 = {note}。括弧内は分母（集約数）。分母が小さいセルは率がぶれやすい。部門は部門コード順、色は0〜最大。", fontsize=9, color=MUTED, ha="left")
+    for ax, ssn in zip(axes[0], rl.SEASONS):
+        rate, _, den = _dept_matrix(summary, numerator, denominator, ssn)
+        rate, den = rate.sort_index(), den.sort_index()
+        if rate.empty:
+            _empty(ax)
+            continue
+        arr = rate.to_numpy(dtype=float)
+        vmax = max(0.01, np.nanmax(arr)) if not np.all(np.isnan(arr)) else 1
+        ax.imshow(arr, cmap="YlOrRd", aspect="auto", vmin=0, vmax=vmax)
+        for (r, c), v in np.ndenumerate(arr):
+            if not np.isnan(v):
+                ax.text(c, r, f"{v * 100:.0f}%\n({int(den.iloc[r, c])})", ha="center", va="center", fontsize=6, color=_txt(v, vmax))
+        ax.set_xticks(range(len(rate.columns)), rate.columns)
+        ax.set_yticks(range(len(rate.index)), rate.index, fontsize=6)
+        ax.set_title(ssn, fontsize=10, loc="left")
+    _finish(fig)
+    return fig
+
+
+def page_dept_weekly(dept_reason, min_sls_sum=MIN_N):
+    """部門 × 週の意思入れ候補率（事業合算）。立ち上がり期に入りやすいかを部門別に見る。"""
+    rates = rl.dept_week_rates(dept_reason)
+    fig, axes = plt.subplots(len(rl.SEASONS), 1, figsize=A3_LANDSCAPE, squeeze=False)
+    fig.suptitle("図7 部門 × 週の意思入れ候補率（全事業合算）", fontsize=15, fontweight="bold", x=0.02, ha="left")
+    fig.text(0.02, 0.945, f"率 = その週の意思入れ候補の集約数 ÷ 集約数。分母が{min_sls_sum}未満の週は空欄。色は2シーズン共通（0〜最大）。", fontsize=9, color=MUTED, ha="left")
+    rates_ok = rates[rates.sls_sum_cnt >= min_sls_sum]
+    vmax = max(0.01, float(rates_ok.candidate_ratio.max())) if not rates_ok.empty else 1
+    for ax, ssn in zip(axes[:, 0], rl.SEASONS):
+        sub = rates_ok[rates_ok.yrssn == ssn]
+        if sub.empty:
+            _empty(ax)
+            continue
+        pv = sub.pivot(index="dept_cd_name", columns="sales_week", values="candidate_ratio")
+        ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap="YlOrRd", vmin=0, vmax=vmax)
+        for (r, c), v in np.ndenumerate(pv.to_numpy(dtype=float)):
+            if not np.isnan(v):
+                ax.text(c, r, f"{v * 100:.0f}", ha="center", va="center", fontsize=5, color=_txt(v, vmax))
+        ax.set_yticks(range(len(pv.index)), pv.index, fontsize=6)
+        ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=6)
+        ax.set_title(ssn, fontsize=10, loc="left")
+    _finish(fig)
+    return fig

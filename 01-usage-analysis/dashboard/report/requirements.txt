@@ -1,0 +1,7 @@
+matplotlib>=3.8,<4
+pandas>=2.2,<3
+numpy>=1.26,<3
+google-cloud-bigquery
+db-dtypes
+ipykernel
+japanize-matplotlib  # 日本語フォント（IPAexGothic）同梱。システムに日本語フォントがない環境用

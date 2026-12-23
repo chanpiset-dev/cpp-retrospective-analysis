@@ -1,0 +1,34 @@
+erDiagram
+    PLAN_WEEKLY["週別販売計画"]
+    PLAN_AGG["断面別販売計画"]
+    SKU_BRIDGE["販売集約SKU対応マスタ"]
+    ORDER_LINES["SKU別発注明細"]
+    ORDER_AGG["週別販売集約発注"]
+    USAGE_PANEL["活用率算出用データ"]
+    PLAN_WEEKLY }|--|| PLAN_AGG : "販売週を集計"
+    SKU_BRIDGE ||--o{ ORDER_LINES : "事業・SKU・対応週"
+    ORDER_LINES }|--|| ORDER_AGG : "販売集約・週へ集計"
+    PLAN_AGG |o..o| ORDER_AGG : "共通3キーで結合"
+    PLAN_AGG ||--|| USAGE_PANEL : "計画を基準に保持"
+    PLAN_AGG {
+      string bu_cd PK
+      string sls_sum_id PK
+      date snapshot_date PK
+      bool used
+      numeric plan_qty
+    }
+    ORDER_AGG {
+      string bu_cd PK
+      string sls_sum_id PK
+      date order_week PK
+      numeric order_qty
+      bool has_order
+    }
+    USAGE_PANEL {
+      string bu_cd PK
+      string sls_sum_id PK
+      date snapshot_date PK
+      bool used
+      bool has_order
+      numeric plan_qty
+    }

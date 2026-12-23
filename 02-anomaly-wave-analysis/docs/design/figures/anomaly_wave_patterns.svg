@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="1110" viewBox="0 0 1240 1110" role="img" aria-labelledby="title description">
+<title id="title">タスク② 想定する波形パターン</title>
+<desc id="description">ダミーデータによる6種類の波形パターン例。判定結果ではありません。</desc>
+<rect width="100%" height="100%" fill="#f5f7fa"/>
+<g role="group" aria-label="意思入れ：上方調整">
+<rect x="20" y="24" width="600" height="350" rx="10" fill="#ffffff" stroke="#d9dee7"/>
+<text x="38.0" y="54.0" font-size="17" font-weight="bold" fill="#333333" text-anchor="start">意思入れ：上方調整</text>
+<line x1="78" y1="312.0" x2="578" y2="312.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="317.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">0</text>
+<line x1="78" y1="235.3" x2="578" y2="235.3" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="240.3" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">3</text>
+<line x1="78" y1="158.7" x2="578" y2="158.7" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="163.7" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">6</text>
+<line x1="78" y1="82.0" x2="578" y2="82.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="87.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">9</text>
+<line x1="78" y1="82" x2="78" y2="312" stroke="#737b87"/>
+<line x1="78" y1="312" x2="578" y2="312" stroke="#737b87"/>
+<text x="39" y="197.0" transform="rotate(-90 39 197.0)" font-size="11" fill="#666666" text-anchor="middle">数量（相対）</text>
+<text x="78.0" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W1</text>
+<text x="161.3" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W2</text>
+<text x="244.7" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W3</text>
+<text x="328.0" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W4</text>
+<text x="411.3" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W5</text>
+<text x="494.7" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W6</text>
+<text x="578.0" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W7</text>
+<polyline points="78.0,286.3 161.3,260.7 244.7,209.3 328.0,183.7 411.3,209.3 494.7,260.7 578.0,286.3" fill="none" stroke="#4c78a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="78.0" cy="286.3" r="4" fill="#4c78a8"/>
+<circle cx="161.3" cy="260.7" r="4" fill="#4c78a8"/>
+<circle cx="244.7" cy="209.3" r="4" fill="#4c78a8"/>
+<circle cx="328.0" cy="183.7" r="4" fill="#4c78a8"/>
+<circle cx="411.3" cy="209.3" r="4" fill="#4c78a8"/>
+<circle cx="494.7" cy="260.7" r="4" fill="#4c78a8"/>
+<circle cx="578.0" cy="286.3" r="4" fill="#4c78a8"/>
+<line x1="78" y1="350" x2="100" y2="350" stroke="#4c78a8" stroke-width="3"/>
+<text x="108.0" y="354.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">調整前</text>
+<polyline points="78.0,286.3 161.3,260.7 244.7,183.7 328.0,106.6 411.3,132.3 494.7,235.0 578.0,286.3" fill="none" stroke="#f58518" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="78.0" cy="286.3" r="4" fill="#f58518"/>
+<circle cx="161.3" cy="260.7" r="4" fill="#f58518"/>
+<circle cx="244.7" cy="183.7" r="4" fill="#f58518"/>
+<circle cx="328.0" cy="106.6" r="4" fill="#f58518"/>
+<circle cx="411.3" cy="132.3" r="4" fill="#f58518"/>
+<circle cx="494.7" cy="235.0" r="4" fill="#f58518"/>
+<circle cx="578.0" cy="286.3" r="4" fill="#f58518"/>
+<line x1="233" y1="350" x2="255" y2="350" stroke="#f58518" stroke-width="3"/>
+<text x="263.0" y="354.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">調整後</text>
+</g>
+<g role="group" aria-label="意思入れ：下方調整">
+<rect x="640" y="24" width="600" height="350" rx="10" fill="#ffffff" stroke="#d9dee7"/>
+<text x="658.0" y="54.0" font-size="17" font-weight="bold" fill="#333333" text-anchor="start">意思入れ：下方調整</text>
+<line x1="698" y1="312.0" x2="1198" y2="312.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="317.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">0</text>
+<line x1="698" y1="235.3" x2="1198" y2="235.3" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="240.3" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">3</text>
+<line x1="698" y1="158.7" x2="1198" y2="158.7" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="163.7" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">5</text>
+<line x1="698" y1="82.0" x2="1198" y2="82.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="87.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">8</text>
+<line x1="698" y1="82" x2="698" y2="312" stroke="#737b87"/>
+<line x1="698" y1="312" x2="1198" y2="312" stroke="#737b87"/>
+<text x="659" y="197.0" transform="rotate(-90 659 197.0)" font-size="11" fill="#666666" text-anchor="middle">数量（相対）</text>
+<text x="698.0" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W1</text>
+<text x="781.3" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W2</text>
+<text x="864.7" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W3</text>
+<text x="948.0" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W4</text>
+<text x="1031.3" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W5</text>
+<text x="1114.7" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W6</text>
+<text x="1198.0" y="334.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W7</text>
+<polyline points="698.0,282.7 781.3,253.3 864.7,194.7 948.0,106.6 1031.3,136.0 1114.7,224.0 1198.0,282.7" fill="none" stroke="#4c78a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="698.0" cy="282.7" r="4" fill="#4c78a8"/>
+<circle cx="781.3" cy="253.3" r="4" fill="#4c78a8"/>
+<circle cx="864.7" cy="194.7" r="4" fill="#4c78a8"/>
+<circle cx="948.0" cy="106.6" r="4" fill="#4c78a8"/>
+<circle cx="1031.3" cy="136.0" r="4" fill="#4c78a8"/>
+<circle cx="1114.7" cy="224.0" r="4" fill="#4c78a8"/>
+<circle cx="1198.0" cy="282.7" r="4" fill="#4c78a8"/>
+<line x1="698" y1="350" x2="720" y2="350" stroke="#4c78a8" stroke-width="3"/>
+<text x="728.0" y="354.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">調整前</text>
+<polyline points="698.0,282.7 781.3,253.3 864.7,224.0 948.0,224.0 1031.3,253.3 1114.7,282.7 1198.0,282.7" fill="none" stroke="#f58518" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="698.0" cy="282.7" r="4" fill="#f58518"/>
+<circle cx="781.3" cy="253.3" r="4" fill="#f58518"/>
+<circle cx="864.7" cy="224.0" r="4" fill="#f58518"/>
+<circle cx="948.0" cy="224.0" r="4" fill="#f58518"/>
+<circle cx="1031.3" cy="253.3" r="4" fill="#f58518"/>
+<circle cx="1114.7" cy="282.7" r="4" fill="#f58518"/>
+<circle cx="1198.0" cy="282.7" r="4" fill="#f58518"/>
+<line x1="853" y1="350" x2="875" y2="350" stroke="#f58518" stroke-width="3"/>
+<text x="883.0" y="354.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">調整後</text>
+</g>
+<g role="group" aria-label="予測誤差：立ち上がり・ピーク時期のずれ">
+<rect x="20" y="392" width="600" height="350" rx="10" fill="#ffffff" stroke="#d9dee7"/>
+<text x="38.0" y="422.0" font-size="17" font-weight="bold" fill="#333333" text-anchor="start">予測誤差：立ち上がり・ピーク時期のずれ</text>
+<line x1="78" y1="680.0" x2="578" y2="680.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="685.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">0</text>
+<line x1="78" y1="603.3" x2="578" y2="603.3" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="608.3" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">3</text>
+<line x1="78" y1="526.7" x2="578" y2="526.7" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="531.7" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">7</text>
+<line x1="78" y1="450.0" x2="578" y2="450.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="455.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">10</text>
+<line x1="78" y1="450" x2="78" y2="680" stroke="#737b87"/>
+<line x1="78" y1="680" x2="578" y2="680" stroke="#737b87"/>
+<text x="39" y="565.0" transform="rotate(-90 39 565.0)" font-size="11" fill="#666666" text-anchor="middle">数量（相対）</text>
+<text x="78.0" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W1</text>
+<text x="161.3" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W2</text>
+<text x="244.7" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W3</text>
+<text x="328.0" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W4</text>
+<text x="411.3" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W5</text>
+<text x="494.7" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W6</text>
+<text x="578.0" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W7</text>
+<polyline points="78.0,657.2 161.3,634.4 244.7,588.7 328.0,520.3 411.3,474.6 494.7,565.9 578.0,634.4" fill="none" stroke="#4c78a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="78.0" cy="657.2" r="4" fill="#4c78a8"/>
+<circle cx="161.3" cy="634.4" r="4" fill="#4c78a8"/>
+<circle cx="244.7" cy="588.7" r="4" fill="#4c78a8"/>
+<circle cx="328.0" cy="520.3" r="4" fill="#4c78a8"/>
+<circle cx="411.3" cy="474.6" r="4" fill="#4c78a8"/>
+<circle cx="494.7" cy="565.9" r="4" fill="#4c78a8"/>
+<circle cx="578.0" cy="634.4" r="4" fill="#4c78a8"/>
+<line x1="78" y1="718" x2="100" y2="718" stroke="#4c78a8" stroke-width="3"/>
+<text x="108.0" y="722.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">CPP予測</text>
+<polyline points="78.0,657.2 161.3,657.2 244.7,634.4 328.0,588.7 411.3,497.5 494.7,474.6 578.0,565.9" fill="none" stroke="#e45756" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="78.0" cy="657.2" r="4" fill="#e45756"/>
+<circle cx="161.3" cy="657.2" r="4" fill="#e45756"/>
+<circle cx="244.7" cy="634.4" r="4" fill="#e45756"/>
+<circle cx="328.0" cy="588.7" r="4" fill="#e45756"/>
+<circle cx="411.3" cy="497.5" r="4" fill="#e45756"/>
+<circle cx="494.7" cy="474.6" r="4" fill="#e45756"/>
+<circle cx="578.0" cy="565.9" r="4" fill="#e45756"/>
+<line x1="233" y1="718" x2="255" y2="718" stroke="#e45756" stroke-width="3"/>
+<text x="263.0" y="722.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">実績</text>
+</g>
+<g role="group" aria-label="予測誤差：ピーク形状のずれ">
+<rect x="640" y="392" width="600" height="350" rx="10" fill="#ffffff" stroke="#d9dee7"/>
+<text x="658.0" y="422.0" font-size="17" font-weight="bold" fill="#333333" text-anchor="start">予測誤差：ピーク形状のずれ</text>
+<line x1="698" y1="680.0" x2="1198" y2="680.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="685.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">0</text>
+<line x1="698" y1="603.3" x2="1198" y2="603.3" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="608.3" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">3</text>
+<line x1="698" y1="526.7" x2="1198" y2="526.7" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="531.7" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">7</text>
+<line x1="698" y1="450.0" x2="1198" y2="450.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="455.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">10</text>
+<line x1="698" y1="450" x2="698" y2="680" stroke="#737b87"/>
+<line x1="698" y1="680" x2="1198" y2="680" stroke="#737b87"/>
+<text x="659" y="565.0" transform="rotate(-90 659 565.0)" font-size="11" fill="#666666" text-anchor="middle">数量（相対）</text>
+<text x="698.0" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W1</text>
+<text x="781.3" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W2</text>
+<text x="864.7" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W3</text>
+<text x="948.0" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W4</text>
+<text x="1031.3" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W5</text>
+<text x="1114.7" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W6</text>
+<text x="1198.0" y="702.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W7</text>
+<polyline points="698.0,657.2 781.3,611.5 864.7,520.3 948.0,474.6 1031.3,543.1 1114.7,611.5 1198.0,657.2" fill="none" stroke="#4c78a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="698.0" cy="657.2" r="4" fill="#4c78a8"/>
+<circle cx="781.3" cy="611.5" r="4" fill="#4c78a8"/>
+<circle cx="864.7" cy="520.3" r="4" fill="#4c78a8"/>
+<circle cx="948.0" cy="474.6" r="4" fill="#4c78a8"/>
+<circle cx="1031.3" cy="543.1" r="4" fill="#4c78a8"/>
+<circle cx="1114.7" cy="611.5" r="4" fill="#4c78a8"/>
+<circle cx="1198.0" cy="657.2" r="4" fill="#4c78a8"/>
+<line x1="698" y1="718" x2="720" y2="718" stroke="#4c78a8" stroke-width="3"/>
+<text x="728.0" y="722.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">CPP予測</text>
+<polyline points="698.0,657.2 781.3,543.1 864.7,611.5 948.0,634.4 1031.3,520.3 1114.7,611.5 1198.0,657.2" fill="none" stroke="#e45756" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="698.0" cy="657.2" r="4" fill="#e45756"/>
+<circle cx="781.3" cy="543.1" r="4" fill="#e45756"/>
+<circle cx="864.7" cy="611.5" r="4" fill="#e45756"/>
+<circle cx="948.0" cy="634.4" r="4" fill="#e45756"/>
+<circle cx="1031.3" cy="520.3" r="4" fill="#e45756"/>
+<circle cx="1114.7" cy="611.5" r="4" fill="#e45756"/>
+<circle cx="1198.0" cy="657.2" r="4" fill="#e45756"/>
+<line x1="853" y1="718" x2="875" y2="718" stroke="#e45756" stroke-width="3"/>
+<text x="883.0" y="722.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">実績</text>
+</g>
+<g role="group" aria-label="予測誤差：総量差（例：CPP予測が過小）">
+<rect x="20" y="760" width="600" height="350" rx="10" fill="#ffffff" stroke="#d9dee7"/>
+<text x="38.0" y="790.0" font-size="17" font-weight="bold" fill="#333333" text-anchor="start">予測誤差：総量差（例：CPP予測が過小）</text>
+<line x1="78" y1="1048.0" x2="578" y2="1048.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="1053.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">0</text>
+<line x1="78" y1="971.3" x2="578" y2="971.3" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="976.3" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">6</text>
+<line x1="78" y1="894.7" x2="578" y2="894.7" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="899.7" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">11</text>
+<line x1="78" y1="818.0" x2="578" y2="818.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="68.0" y="823.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">17</text>
+<line x1="78" y1="818" x2="78" y2="1048" stroke="#737b87"/>
+<line x1="78" y1="1048" x2="578" y2="1048" stroke="#737b87"/>
+<text x="39" y="933.0" transform="rotate(-90 39 933.0)" font-size="11" fill="#666666" text-anchor="middle">数量（相対）</text>
+<text x="78.0" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W1</text>
+<text x="161.3" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W2</text>
+<text x="244.7" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W3</text>
+<text x="328.0" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W4</text>
+<text x="411.3" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W5</text>
+<text x="494.7" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W6</text>
+<text x="578.0" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W7</text>
+<polyline points="78.0,1034.3 161.3,1020.6 244.7,993.2 328.0,965.9 411.3,993.2 494.7,1020.6 578.0,1034.3" fill="none" stroke="#4c78a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="78.0" cy="1034.3" r="4" fill="#4c78a8"/>
+<circle cx="161.3" cy="1020.6" r="4" fill="#4c78a8"/>
+<circle cx="244.7" cy="993.2" r="4" fill="#4c78a8"/>
+<circle cx="328.0" cy="965.9" r="4" fill="#4c78a8"/>
+<circle cx="411.3" cy="993.2" r="4" fill="#4c78a8"/>
+<circle cx="494.7" cy="1020.6" r="4" fill="#4c78a8"/>
+<circle cx="578.0" cy="1034.3" r="4" fill="#4c78a8"/>
+<line x1="78" y1="1086" x2="100" y2="1086" stroke="#4c78a8" stroke-width="3"/>
+<text x="108.0" y="1090.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">CPP予測</text>
+<polyline points="78.0,1013.8 161.3,979.5 244.7,911.1 328.0,842.6 411.3,911.1 494.7,979.5 578.0,1013.8" fill="none" stroke="#e45756" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="78.0" cy="1013.8" r="4" fill="#e45756"/>
+<circle cx="161.3" cy="979.5" r="4" fill="#e45756"/>
+<circle cx="244.7" cy="911.1" r="4" fill="#e45756"/>
+<circle cx="328.0" cy="842.6" r="4" fill="#e45756"/>
+<circle cx="411.3" cy="911.1" r="4" fill="#e45756"/>
+<circle cx="494.7" cy="979.5" r="4" fill="#e45756"/>
+<circle cx="578.0" cy="1013.8" r="4" fill="#e45756"/>
+<line x1="233" y1="1086" x2="255" y2="1086" stroke="#e45756" stroke-width="3"/>
+<text x="263.0" y="1090.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">実績</text>
+</g>
+<g role="group" aria-label="実績波形要確認：単週の急増">
+<rect x="640" y="760" width="600" height="350" rx="10" fill="#ffffff" stroke="#d9dee7"/>
+<text x="658.0" y="790.0" font-size="17" font-weight="bold" fill="#333333" text-anchor="start">実績波形要確認：単週の急増</text>
+<line x1="698" y1="1048.0" x2="1198" y2="1048.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="1053.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">0</text>
+<line x1="698" y1="971.3" x2="1198" y2="971.3" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="976.3" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">4</text>
+<line x1="698" y1="894.7" x2="1198" y2="894.7" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="899.7" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">9</text>
+<line x1="698" y1="818.0" x2="1198" y2="818.0" stroke="#e8ebf0" stroke-width="1"/>
+<text x="688.0" y="823.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="end">13</text>
+<line x1="698" y1="818" x2="698" y2="1048" stroke="#737b87"/>
+<line x1="698" y1="1048" x2="1198" y2="1048" stroke="#737b87"/>
+<text x="659" y="933.0" transform="rotate(-90 659 933.0)" font-size="11" fill="#666666" text-anchor="middle">数量（相対）</text>
+<text x="698.0" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W1</text>
+<text x="781.3" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W2</text>
+<text x="864.7" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W3</text>
+<text x="948.0" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W4</text>
+<text x="1031.3" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W5</text>
+<text x="1114.7" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W6</text>
+<text x="1198.0" y="1070.0" font-size="11" font-weight="normal" fill="#666666" text-anchor="middle">W7</text>
+<polyline points="698.0,1030.9 781.3,1013.8 864.7,979.5 948.0,945.3 1031.3,979.5 1114.7,1013.8 1198.0,1030.9" fill="none" stroke="#4c78a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="698.0" cy="1030.9" r="4" fill="#4c78a8"/>
+<circle cx="781.3" cy="1013.8" r="4" fill="#4c78a8"/>
+<circle cx="864.7" cy="979.5" r="4" fill="#4c78a8"/>
+<circle cx="948.0" cy="945.3" r="4" fill="#4c78a8"/>
+<circle cx="1031.3" cy="979.5" r="4" fill="#4c78a8"/>
+<circle cx="1114.7" cy="1013.8" r="4" fill="#4c78a8"/>
+<circle cx="1198.0" cy="1030.9" r="4" fill="#4c78a8"/>
+<line x1="698" y1="1086" x2="720" y2="1086" stroke="#4c78a8" stroke-width="3"/>
+<text x="728.0" y="1090.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">CPP予測</text>
+<polyline points="698.0,1030.9 781.3,1013.8 864.7,979.5 948.0,842.6 1031.3,979.5 1114.7,1013.8 1198.0,1030.9" fill="none" stroke="#e45756" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="698.0" cy="1030.9" r="4" fill="#e45756"/>
+<circle cx="781.3" cy="1013.8" r="4" fill="#e45756"/>
+<circle cx="864.7" cy="979.5" r="4" fill="#e45756"/>
+<circle cx="948.0" cy="842.6" r="4" fill="#e45756"/>
+<circle cx="1031.3" cy="979.5" r="4" fill="#e45756"/>
+<circle cx="1114.7" cy="1013.8" r="4" fill="#e45756"/>
+<circle cx="1198.0" cy="1030.9" r="4" fill="#e45756"/>
+<line x1="853" y1="1086" x2="875" y2="1086" stroke="#e45756" stroke-width="3"/>
+<text x="883.0" y="1090.0" font-size="12" font-weight="normal" fill="#333333" text-anchor="start">実績</text>
+</g>
+<text x="620.0" y="1098.0" font-size="13" font-weight="normal" fill="#555555" text-anchor="middle">すべて説明用のダミーデータ。週ごとの水準・形状はパネル内で比較してください。</text>
+</svg>

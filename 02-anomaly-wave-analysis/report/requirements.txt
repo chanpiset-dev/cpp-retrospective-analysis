@@ -1,0 +1,8 @@
+matplotlib>=3.8,<4
+pandas>=2.2,<3
+numpy>=1.26,<3
+google-cloud-bigquery
+db-dtypes
+ipykernel
+setuptools  # japanize-matplotlibがPython 3.12以降でdistutilsを必要とする
+japanize-matplotlib  # 日本語フォント（IPAexGothic）同梱。システムに日本語フォントがない環境用
