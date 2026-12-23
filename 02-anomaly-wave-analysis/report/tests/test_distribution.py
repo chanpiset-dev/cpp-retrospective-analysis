@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from index_distribution import tail_summary, export_bins, synthetic_distribution
+from cpp_report.index_distribution import tail_summary, export_bins, synthetic_distribution
 
 
 class DistributionTest(unittest.TestCase):

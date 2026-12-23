@@ -7,7 +7,7 @@
 import numpy as np
 import pandas as pd
 
-from report_logic import BAND_LABELS, BU_ORDER, PEAK_NEAR_WEEKS, SEASONS, prepare
+from .report_logic import BAND_LABELS, BU_ORDER, PEAK_NEAR_WEEKS, SEASONS, prepare
 
 BU_CODES = {"UQJP": "01", "FRCN": "03", "UQUS": "04", "FRLK": "05", "UQEU": "07", "UQTW": "10"}
 DEPTS = ["11: WOMEN'S TOPS", "12: WOMEN'S BOTTOMS", "21: MEN'S TOPS", "22: MEN'S BOTTOMS",
@@ -130,7 +130,7 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
                 full[["adjusted_count", "total_adjusted_count"]].fillna(0).astype(int)
         return full
 
-    from report_logic import REASON_LABELS
+    from .report_logic import REASON_LABELS
     frames = {
         "index_band": grid("index_band", BAND_LABELS, "band_order", with_adjusted=True),
         "reason": grid("reason", REASON_LABELS, "reason_order"),
@@ -198,6 +198,6 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
         frames["detail"] = top.merge(
             w[["bu_cd", "yrssn", "sls_sum_id", "sales_week", "sls_qty", "adjst_val", "reason",
                "is_adjusted", "is_peak_week", "is_near_peak"]], on=["bu_cd", "yrssn", "sls_sum_id"])
-    from index_distribution import synthetic_distribution
+    from .index_distribution import synthetic_distribution
     frames["distribution"] = synthetic_distribution(w)
     return {k: prepare(k, v) for k, v in frames.items()}

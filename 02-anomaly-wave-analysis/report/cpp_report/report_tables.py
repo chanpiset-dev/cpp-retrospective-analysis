@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 from matplotlib import pyplot as plt
 
-FILTER_SQL = Path(__file__).resolve().parents[1] / "sql" / "00_check_filter_impact.sql"
+FILTER_SQL = Path(__file__).resolve().parents[2] / "sql" / "00_check_filter_impact.sql"
 KEY = ["bu_name", "yrssn"]
 
 

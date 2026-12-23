@@ -1,11 +1,11 @@
 """②-i 本番レポートの集計・チェック。SQLの実行と、描画に渡すDataFrameの整形を担う。"""
 from pathlib import Path
 
-import index_distribution as dist
+from . import index_distribution as dist
 import numpy as np
 import pandas as pd
 
-SQL_DIR = Path(__file__).resolve().parent / "sql"
+SQL_DIR = Path(__file__).resolve().parents[1] / "sql"
 INTERMEDIATE_SQL = SQL_DIR.parent.parent / "sql" / "01_task_i_intent.sql"
 DEFAULT_TABLE = "fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_weekly_adjustment"
 SQL_TABLE_IN_FILE = "fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_weekly_adjustment"

@@ -6,8 +6,8 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import dummy_data as dd  # noqa: E402
-import report_logic as rl  # noqa: E402
+from cpp_report import dummy_data as dd  # noqa: E402
+from cpp_report import report_logic as rl  # noqa: E402
 
 
 def _weekly(qty, idx):
@@ -92,7 +92,7 @@ class LogicTest(unittest.TestCase):
         self.assertTrue((p.adjusted_week_count == p.adjusted_up_cnt + p.adjusted_down_cnt).all())
 
     def test_peak_plot_preserves_count_columns(self):
-        import report_plots as plots
+        from cpp_report import report_plots as plots
         p = self.frames["peak_offset"]
         g = plots._offset_data(p, rl.TOTAL, "26Sp", [0])
         at_peak = p[(p.yrssn == "26Sp") & (p.weeks_from_peak == 0)]

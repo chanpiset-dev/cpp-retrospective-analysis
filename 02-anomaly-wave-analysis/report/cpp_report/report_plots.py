@@ -9,7 +9,7 @@ from matplotlib import font_manager
 from matplotlib import pyplot as plt
 from matplotlib.colors import PowerNorm
 
-import report_logic as rl
+from . import report_logic as rl
 
 A3_LANDSCAPE = (16.54, 11.69)
 FONT_ADJUSTEDS = ["IPAexGothic", "IPAGothic", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic",
