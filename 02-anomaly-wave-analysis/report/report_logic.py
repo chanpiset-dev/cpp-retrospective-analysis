@@ -1,6 +1,7 @@
 """②-i 本番レポートの集計・チェック。SQLの実行と、描画に渡すDataFrameの整形を担う。"""
 from pathlib import Path
 
+import index_distribution as dist
 import numpy as np
 import pandas as pd
 
@@ -18,6 +19,7 @@ PEAK_NEAR_WEEKS = 2
 
 # 名前 -> (SQLファイル, 必須列)
 QUERIES = {
+    "distribution": ("q0_index_distribution.sql", dist.COLUMNS),
     "index_band": ("q1_index_band.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "index_band", "sls_sum_cnt", "adjusted_count", "total_sls_sum_cnt", "total_adjusted_count",
                                                      "sls_qty_sum", "adjusted_plan_qty_sum", "total_plan_qty_sum", "total_adjusted_plan_qty_sum"]),
     "reason": ("q2_reason.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "reason", "sls_sum_cnt", "total_sls_sum_cnt"]),
@@ -122,6 +124,12 @@ def check_frames(frames):
     checks["図3の全件が表示区分内"] = bool(d.adjst_band.isin(ADJST_BANDS).all())
     checks["図3と表Fの意思入れあり週数"] = bool(
         d.loc[d.bu_name != TOTAL, "adjusted_week_count"].sum() == s.adjusted_week_count.sum())
+    bins = frames["distribution"]
+    keys = ["bu_cd", "yrssn"]
+    for col in ("plan_week_count", "adjusted_week_count"):
+        checks[f"図0と表Fの {col} が一致"] = bool(
+            bins.groupby(keys)[col].sum().eq(s.groupby(keys)[col].sum()).all())
+    checks["図0の区分が有効"] = bool(bins.bin_id.isin(range(len(dist.BINS))).all())
     return checks
 
 

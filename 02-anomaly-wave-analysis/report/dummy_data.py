@@ -197,4 +197,6 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
         frames["detail"] = top.merge(
             w[["bu_cd", "yrssn", "sls_sum_id", "sales_week", "sls_qty", "adjst_val", "reason",
                "is_adjusted", "is_peak_week", "is_near_peak"]], on=["bu_cd", "yrssn", "sls_sum_id"])
+    from index_distribution import synthetic_distribution
+    frames["distribution"] = synthetic_distribution(w)
     return {k: prepare(k, v) for k, v in frames.items()}
