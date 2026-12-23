@@ -209,6 +209,32 @@ class LogicTest(unittest.TestCase):
                 plt.close(fig)
         self.assertEqual(*heights)
 
+    def test_rate_palette_and_missing(self):
+        import matplotlib.pyplot as plt
+        from matplotlib.colors import to_hex
+        from cpp_report import heatmap_style as hm, report_plots as plots
+        plots.setup_font()
+        data = self.frames["index_band"].copy()
+        data.loc[data.sales_week == data.sales_week.min(), "total_adjusted_count"] = 0
+        for fig in [plots.page_index_adjusted_heatmaps(data, "adjusted"),
+                    plots.page_reason_heatmaps(self.frames["reason"]),
+                    plots.page_summary(self.frames["summary"]),
+                    plots.page_dept_heatmaps(self.frames["summary"]),
+                    plots.page_dept_weekly(self.frames["dept_reason"])]:
+            try:
+                images = [im for ax in fig.axes for im in ax.images]
+                self.assertTrue(images)
+                for im in images:
+                    self.assertEqual(im.get_clim(), (0, 1))
+                    self.assertEqual(im.norm(.5), .5)
+                    self.assertEqual(im.cmap.name, "YlGnBu")
+                    self.assertEqual(to_hex(im.cmap.get_bad()), hm.MISSING)
+                    self.assertNotEqual(to_hex(im.cmap(0.0)), hm.MISSING)
+                if fig._suptitle.get_text().startswith("図1d"):
+                    self.assertTrue(images[0].get_array().mask[:, 0].all())
+            finally:
+                plt.close(fig)
+
     def test_weekly_layout(self):
         from cpp_report import report_plots as plots
         import matplotlib.pyplot as plt

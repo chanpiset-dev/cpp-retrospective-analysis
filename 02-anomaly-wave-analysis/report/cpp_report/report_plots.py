@@ -11,6 +11,7 @@ from matplotlib import pyplot as plt
 from matplotlib.colors import PowerNorm
 
 from . import report_logic as rl
+from . import heatmap_style as hm
 
 A3_LANDSCAPE = (16.54, 11.69)
 FONT_ADJUSTEDS = ["IPAexGothic", "IPAGothic", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic",
@@ -56,11 +57,10 @@ def _percent_key(fig, axes):
     image = next((im for ax in axes.flat for im in ax.images), None)
     if image is None:
         return
-    top = image.norm.vmax
-    ticks = top * np.array([0, .1, .25, .5, .75, 1])
+    hm.missing_key(fig)
     fig.subplots_adjust(right=.945)
     bar = fig.colorbar(image, ax=list(axes.flat), fraction=.025, pad=.015, aspect=45,
-                       ticks=ticks, format=lambda v, _: f"{v:.1%}")
+                       ticks=hm.TICKS, format=lambda v, _: f"{v:.0%}")
     bar.ax.tick_params(labelsize=7)
 
 
@@ -71,11 +71,6 @@ def _inside_key(ax, handles):
 
 def _peak_key():
     return Patch(facecolor="#e6e9ee", edgecolor="#bdc4cf", label=f"ピーク±{rl.PEAK_NEAR_WEEKS}週")
-
-
-def _txt(v, vmax):
-    """濃いセルは白、薄いセルは黒の文字色。"""
-    return "white" if vmax and v / vmax > 0.6 else "#1f2933"
 
 
 def _grid(rows, title, subtitle="", figsize=None, cols=rl.SEASONS, **kw):
@@ -97,12 +92,10 @@ def _empty(ax, text="データなし"):
     ax.set_yticks([])
 
 
-def page_week_heatmaps(frame, category, order, title, cmap, count_note, count_col="sls_sum_cnt",
-                       total_col="total_sls_sum_cnt", size_label="集約数", subtitle_head="セルの数字は、その週の対象集約に占める割合（%）。色は平方根スケール（小さい値も見えやすい）。",
-                       full_scale=True):
+def page_week_heatmaps(frame, category, order, title, count_note, count_col="sls_sum_cnt",
+                       total_col="total_sls_sum_cnt", size_label="集約数", subtitle_head="セルの数字は、その週の対象集約に占める割合（%）。"):
     """週 × 区分のヒートマップ。行=事業(+全事業)、列=シーズン。セルは週内割合（%）。"""
     data = rl.with_total_ratio(frame, category, order, count_col, total_col)
-    vmax = 1.0 if full_scale else max(0.05, float(np.ceil(data.ratio.max() * 20) / 20))
     rows = _rows(frame)
     fig, axes = _grid(rows, title, f"{subtitle_head}{count_note}", figsize=(A3_LANDSCAPE[0], max(7.0, 0.30 * len(order) * len(rows) + 1.6)),
                       constrained_layout=False)
@@ -111,15 +104,16 @@ def page_week_heatmaps(frame, category, order, title, cmap, count_note, count_co
             ax = axes[i][j]
             sub = data[(data.bu_name == bu) & (data.yrssn == ssn)]
             if sub.empty:
+                ax.set_facecolor(hm.MISSING)
                 _empty(ax)
                 continue
             pv = sub.pivot_table(index="category", columns="sales_week", values="ratio", observed=False).reindex(index=order, columns=sorted(sub.sales_week.unique()))
             tot = sub.drop_duplicates("sales_week").set_index("sales_week")["total_sls_sum_cnt"]
-            ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap=cmap, norm=PowerNorm(0.5, vmin=0, vmax=vmax))
+            hm.draw_rate(ax, pv)
             for (r, c), v in np.ndenumerate(pv.to_numpy()):
                 if v >= 0.005:
                     ax.text(c, r, f"{v * 100:.0f}", ha="center", va="center", fontsize=4.5,
-                            color="white" if v > 0.36 * vmax else "#1f2933")
+                            color=hm.text_color(v))
             ax.set_yticks(range(len(order)), order, fontsize=6)
             ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=5)
             ax.set_title(f"{bu} × {ssn}（{size_label} 最大 {int(tot.max()):,}）", fontsize=8, loc="left")
@@ -132,12 +126,12 @@ def page_index_heatmaps(frame, metric="cnt"):
     """図1a（metric="cnt": 集約数の割合）/ 図1b（metric="qty": 補正後計画数量の割合）。"""
     if metric == "qty":
         return page_week_heatmaps(
-            frame, "index_band", rl.BAND_LABELS, "図1b 週 × adjst_val区分：計画数量ベース（事業×シーズン別）", "YlOrRd",
+            frame, "index_band", rl.BAND_LABELS, "図1b 週 × adjst_val区分：計画数量ベース（事業×シーズン別）",
             "月曜始まりの販売週。0.9は下側、1.1は上側の区分に含む。数量の小さい立ち上がり期に指数が大きい集約は、図1a（集約数）より薄く出る。",
             count_col="sls_qty_sum", total_col="total_plan_qty_sum", size_label="週の計画数量",
-            subtitle_head="セルの数字は、その週の補正後計画数量(sls_qty)合計に占める割合（%）。色は平方根スケール。")
+            subtitle_head="セルの数字は、その週の補正後計画数量(sls_qty)合計に占める割合（%）。")
     return page_week_heatmaps(
-        frame, "index_band", rl.BAND_LABELS, "図1a 週 × adjst_val区分：集約数ベース（事業×シーズン別）", "YlOrRd",
+        frame, "index_band", rl.BAND_LABELS, "図1a 週 × adjst_val区分：集約数ベース（事業×シーズン別）",
         "月曜始まりの販売週。0.9は下側、1.1は上側の区分に含む。")
 
 
@@ -152,17 +146,17 @@ def page_index_adjusted_heatmaps(frame, denominator="all", metric="cnt"):
     unit = "計画数量" if qty else "集約"
     if denominator == "all":
         total_col, size_label = ("total_plan_qty_sum", "週の計画数量") if qty else ("total_sls_sum_cnt", "集約数")
-        head = f"色は平方根スケール。セルの数字は、その週の全対象{unit}に占める『意思入れあり』の割合（%）。図1{'b' if qty else 'a'}と同じ分母なので、同じセル以下になる。"
+        head = f"セルの数字は、その週の全対象{unit}に占める『意思入れあり』の割合（%）。図1{'b' if qty else 'a'}と同じ分母なので、同じセル以下になる。"
     elif denominator == "adjusted":
         total_col, size_label = ("total_adjusted_plan_qty_sum", "週内の意思入れあり数量") if qty else ("total_adjusted_count", "週内の意思入れあり数")
-        head = f"色は平方根スケール。セルの数字は、その週の『意思入れあり』の{unit}のうち、各区分が占める割合（%）。分母が正の列は丸め前で合計100%。白い列は分母ゼロ。"
+        head = f"セルの数字は、その週の『意思入れあり』の{unit}のうち、各区分が占める割合（%）。分母が正の列は丸め前で合計100%。"
     else:
         raise ValueError("denominator は 'all' または 'adjusted'")
     return page_week_heatmaps(
-        frame, "index_band", order, f"図1{'e' if qty else 'd'} 週 × adjst_val区分：意思入れありのみ・{'計画数量' if qty else '集約数'}ベース（事業×シーズン別）", "YlOrRd",
+        frame, "index_band", order, f"図1{'e' if qty else 'd'} 週 × adjst_val区分：意思入れありのみ・{'計画数量' if qty else '集約数'}ベース（事業×シーズン別）",
         "判定条件はページ下部に記載。全パネル共通の色尺度。",
         count_col="adjusted_plan_qty_sum" if qty else "adjusted_count", total_col=total_col, size_label=size_label,
-        subtitle_head=head, full_scale=False)
+        subtitle_head=head)
 
 
 def page_index_qty_abs(frame, adjusted_only=False):
@@ -189,19 +183,21 @@ def page_index_qty_abs(frame, adjusted_only=False):
             ax = axes[i][j]
             sub = sub_bu[sub_bu.yrssn == ssn]
             if sub.empty:
+                ax.set_facecolor(hm.MISSING)
                 _empty(ax)
                 continue
             pv = sub.pivot_table(index="category", columns="sales_week", values="qty", aggfunc="sum", observed=False).reindex(index=order, columns=sorted(sub.sales_week.unique())).fillna(0)
-            im = ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap="YlOrRd", norm=PowerNorm(0.5, vmin=0, vmax=vmax))
+            im = ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap=hm.CMAP, interpolation="nearest", norm=PowerNorm(0.5, vmin=0, vmax=vmax))
             ax.set_yticks(range(len(order)), order, fontsize=6)
             ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=5)
             ax.set_title(f"{bu} × {ssn}（色の最大 {vmax:,.0f}）", fontsize=8, loc="left")
         norms.append((i, vmax))
+    hm.missing_key(fig, "データなし")
     _finish(fig, right=0.95)
     for i, vmax in norms:
         p0, p1 = axes[i][0].get_position(), axes[i][-1].get_position()
         cax = fig.add_axes([0.955, p1.y0, 0.01, p1.height])
-        cb = fig.colorbar(plt.cm.ScalarMappable(norm=PowerNorm(0.5, vmin=0, vmax=vmax), cmap="YlOrRd"), cax=cax)
+        cb = fig.colorbar(plt.cm.ScalarMappable(norm=PowerNorm(0.5, vmin=0, vmax=vmax), cmap=hm.CMAP), cax=cax)
         cb.set_label("数量", fontsize=7)
         cb.ax.tick_params(labelsize=6)
     return fig
@@ -209,7 +205,7 @@ def page_index_qty_abs(frame, adjusted_only=False):
 
 def page_reason_heatmaps(frame):
     return page_week_heatmaps(
-        frame, "reason", rl.REASON_LABELS, "図2 週 × 判定区分（事業×シーズン別）", "Blues",
+        frame, "reason", rl.REASON_LABELS, "図2 週 × 判定区分（事業×シーズン別）",
         "意思入れありは、計画数量ゼロ・通常範囲・同値3週以上連続・限定売変のいずれにも当たらない指数の週（確定ラベルではない）。")
 
 
@@ -333,8 +329,8 @@ def _row_colorbar(fig, axes, count):
     if image is not None:
         first, last = axes[0, -1].get_position(), axes[-1, -1].get_position()
         bar = fig.add_axes([first.x1 + .01, last.y0, .009, first.y1 - last.y0])
-        ticks = np.linspace(0, image.norm.vmax, 3 if count <= 3 else 5)
-        fig.colorbar(image, cax=bar, ticks=ticks, format=lambda v, _: f"{v:.1%}").ax.tick_params(labelsize=7)
+        ticks = hm.TICKS if count > 3 else [0, .5, 1]
+        fig.colorbar(image, cax=bar, ticks=ticks, format=lambda v, _: f"{v:.0%}").ax.tick_params(labelsize=7)
 
 
 def page_dept_direction(summary):
@@ -520,17 +516,16 @@ def page_summary(summary):
     fig.suptitle("表F 事業×シーズン別サマリー", fontsize=15, fontweight="bold", x=0.02, ha="left")
     for ax, (col, label) in zip(axes[0], metrics):
         pv = s.pivot(index="bu_name", columns="yrssn", values=col).reindex(index=bus, columns=rl.SEASONS)
-        im = ax.imshow(pv.to_numpy(dtype=float), cmap="Blues", vmin=0, vmax=max(0.01, np.nanmax(pv.to_numpy(dtype=float))))
+        hm.draw_rate(ax, pv, aspect="equal")
         for (r, c), v in np.ndenumerate(pv.to_numpy(dtype=float)):
             if not np.isnan(v):
-                ax.text(c, r, f"{v * 100:.0f}%", ha="center", va="center", fontsize=9, color=_txt(v, np.nanmax(pv.to_numpy(dtype=float))))
+                ax.text(c, r, f"{v * 100:.0f}%", ha="center", va="center", fontsize=9, color=hm.text_color(v))
         ax.set_xticks(range(len(rl.SEASONS)), rl.SEASONS)
         ax.set_yticks(range(len(bus)), bus)
         ax.set_title(label, fontsize=9)
     _finish(fig)
-    fig.subplots_adjust(bottom=0.12, right=.95, wspace=.64)
-    for ax in axes.flat:
-        fig.colorbar(ax.images[0], ax=ax, fraction=.05, pad=.045, format=lambda v, _: f"{v:.0%}").ax.tick_params(labelsize=7)
+    fig.subplots_adjust(bottom=.12)
+    _percent_key(fig, axes)
     return fig
 
 
@@ -549,17 +544,18 @@ def page_dept_heatmaps(summary, numerator="adjusted_count", denominator="sls_sum
     fig, axes, departments = _dept_panels(
         summary, title, f"率 = {note}。括弧内は分母（集約数）。分母が小さいセルは率がぶれやすい。色の範囲は両シーズン共通。")
     matrices = [_dept_matrix(summary, numerator, denominator, ssn) for ssn in rl.SEASONS]
-    vmax = max(.01, *(rate.max().max() for rate, _, _ in matrices))
+    hm.missing_key(fig)
     for ax, ssn, (rate, _, den) in zip(axes[0], rl.SEASONS, matrices):
         rate, den = rate.reindex(departments), den.reindex(departments)
         if rate.empty:
+            ax.set_facecolor(hm.MISSING)
             _empty(ax)
             continue
         arr = rate.to_numpy(dtype=float)
-        ax.imshow(arr, cmap="YlOrRd", aspect="auto", vmin=0, vmax=vmax)
+        hm.draw_rate(ax, arr)
         for (r, c), v in np.ndenumerate(arr):
             if not np.isnan(v):
-                ax.text(c, r, f"{v * 100:.0f}%\n({int(den.iloc[r, c])})", ha="center", va="center", fontsize=7, color=_txt(v, vmax))
+                ax.text(c, r, f"{v * 100:.0f}%\n({int(den.iloc[r, c])})", ha="center", va="center", fontsize=7, color=hm.text_color(v))
         ax.set_xticks(range(len(rate.columns)), rate.columns, fontsize=8)
         ax.set_yticks(range(len(rate.index)), rate.index, fontsize=7)
         ax.set_title(ssn, fontsize=10, loc="left")
@@ -570,30 +566,27 @@ def page_dept_heatmaps(summary, numerator="adjusted_count", denominator="sls_sum
 
 def page_dept_weekly(dept_reason, min_sls_sum=MIN_N, business=None):
     """部門 × 週の意思入れ率（事業合算）。立ち上がり期に入りやすいかを部門別に見る。"""
-    # 合算・各事業の表示対象セルから共通の上限を計算。
-    combined = rl.dept_week_rates(dept_reason)
-    individual = rl.dept_week_rates(dept_reason, by=("bu_cd", "yrssn", "dept_cd_name", "sales_week"))
-    scale = pd.concat([combined, individual], ignore_index=True)
     data = dept_reason if business is None else dept_reason[dept_reason.bu_name == business]
     rates = rl.dept_week_rates(data)
     rates_ok = rates[rates.sls_sum_cnt >= min_sls_sum]
     departments = sorted(rates_ok.dept_cd_name.unique())
     fig, axes = _row_panels(len(departments),
         f"図7{'b' if business else 'a'} 部門 × 週の意思入れ率（{business or '全事業合算'}）",
-        f"率 = その週の意思入れあり集約数 ÷ 全対象集約数。分母が{min_sls_sum}未満の週は空欄。色は全事業・両シーズン共通。", stacked=True)
-    vmax = max(0.01, float(scale.loc[scale.sls_sum_cnt >= min_sls_sum, "adjustment_rate"].max()))
+        f"率 = その週の意思入れあり集約数 ÷ 全対象集約数。分母が{min_sls_sum}未満のセルは非表示。色は全事業・両シーズン共通。", stacked=True)
+    hm.missing_key(fig, f"データなし・分母{min_sls_sum}未満")
     for ax, ssn in zip(axes[:, 0], rl.SEASONS):
         ax.set_title(ssn, fontsize=10, loc="left")
         sub = rates_ok[rates_ok.yrssn == ssn]
         if sub.empty:
+            ax.set_facecolor(hm.MISSING)
             _empty(ax)
             continue
         pv = sub.pivot(index="dept_cd_name", columns="sales_week", values="adjustment_rate")
         pv = pv.reindex(index=departments, columns=sorted(rates.loc[rates.yrssn == ssn, "sales_week"].unique()))
-        ax.imshow(pv.to_numpy(dtype=float), aspect="auto", cmap="YlOrRd", vmin=0, vmax=vmax)
+        hm.draw_rate(ax, pv)
         for (r, c), v in np.ndenumerate(pv.to_numpy(dtype=float)):
             if not np.isnan(v):
-                ax.text(c, r, f"{v * 100:.0f}", ha="center", va="center", fontsize=7, color=_txt(v, vmax))
+                ax.text(c, r, f"{v * 100:.0f}", ha="center", va="center", fontsize=7, color=hm.text_color(v))
         ax.set_yticks(range(len(pv.index)), pv.index, fontsize=7)
         ax.set_xticks(range(len(pv.columns)), [f"{w:%m/%d}" for w in pv.columns], rotation=90, fontsize=7)
     _finish_rows(fig, stacked_rows=len(departments))

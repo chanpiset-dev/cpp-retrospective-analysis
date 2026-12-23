@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
 from matplotlib.colors import LogNorm
+from . import heatmap_style as hm
 
 BINS = ["<0", "[0,0.5)", "[0.5,0.9]", "(0.9,1)", "1", "(1,1.1)", "[1.1,2)", "[2,5)",
         "[5,10)", "[10,50)", "[50,100)", "[100,500)", "[500,1千)", "[1千,2千)",
@@ -68,7 +69,7 @@ def _overview(data):
 def pages(data, finish):
     fig, axes = plt.subplots(2, 2, figsize=(17, 10))
     fig.suptitle("図0a　意思入れ指数の分布　｜　集約×週の件数", x=.025, ha="left", fontsize=17)
-    fig.text(.025, .926, "n は各パネルの総件数。右は左のうち意思入れありの件数。同じ集約でも週ごとに1件と数える。色は件数の対数スケール。空欄は0件。区間の [ ] は境界を含み、( ) は含まない。全対象には計画数量ゼロや限定・売変も含む。", fontsize=10)
+    fig.text(.025, .926, "n は各パネルの総件数。右は左のうち意思入れありの件数。同じ集約でも週ごとに1件と数える。色は件数の対数スケール。区間の [ ] は境界を含み、( ) は含まない。全対象には計画数量ゼロや限定・売変も含む。", fontsize=10)
     norm = LogNorm(1, max(2, data.groupby(["yrssn","bin_id"]).plan_week_count.sum().max()))
     for i, ss in enumerate(["26Sp", "26Su"]):
         part = data[data.yrssn == ss]
@@ -79,20 +80,21 @@ def pages(data, finish):
                 continue
             m = part.pivot(index="bu_name", columns="bin_id", values=col).reindex(columns=range(len(BINS))).fillna(0)
             m.loc["合計"] = m.sum()
-            ax.imshow(np.ma.masked_equal(m.to_numpy(float), 0), cmap="Blues", norm=norm, aspect="auto")
+            ax.imshow(np.ma.masked_equal(m.to_numpy(float), 0), cmap=hm.CMAP, interpolation="nearest", norm=norm, aspect="auto")
             ax.set_title(f"{ss}   {title}    n = {int(m.loc['合計'].sum()):,}", loc="left", pad=10)
             ax.set_xticks(range(len(BINS)), BINS, rotation=48, ha="right", fontsize=8)
             ax.set_yticks(range(len(m)), m.index, fontsize=9)
             for (r,c), n in np.ndenumerate(m.to_numpy()):
                 if n:
                     ax.text(c,r,f"{n:,.0f}",ha="center",va="center",fontsize=7,
-                            color="white" if norm(n) > .62 else "#142a41")
+                            color=hm.text_color(norm(n)))
             for x in [7.5, 12.5]:
                 ax.axvline(x,color="#d67935",lw=1)
             ax.axhline(len(m)-1.5,color="#60798d",lw=.8)
+    hm.missing_key(fig, "0件（対数目盛の対象外）")
     finish(fig)
     fig.subplots_adjust(top=.86, bottom=.105, hspace=.57, right=.91)
-    bar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap="Blues"), ax=list(axes.flat), fraction=.025, pad=.016,
+    bar = fig.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=hm.CMAP), ax=list(axes.flat), fraction=.025, pad=.016,
                        format=lambda v, _: f"{v:,.0f}")
     bar.set_label("件数（集約×週）")
     tail = tail_page(data)  # Notebookの表示順とPDFの保存順をそろえる
