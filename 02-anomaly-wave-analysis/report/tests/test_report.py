@@ -70,6 +70,44 @@ class LogicTest(unittest.TestCase):
                 pd.testing.assert_series_equal(trends[col], expected.reindex(trends.index),
                                                check_names=False, check_dtype=False)
 
+    def test_calendar_median(self):
+        w = dd.make_weekly(12)
+        keys = ["bu_name", "yrssn", "sales_week"]
+        expected = w[w.is_adjusted].groupby(keys).adjst_val.median()
+        actual = rl.weekly_trends(self.frames["index_band"]).set_index(keys)
+        pd.testing.assert_series_equal(actual.adjusted_median, expected.reindex(actual.index), check_names=False)
+
+    def test_launch_offsets_and_statistics(self):
+        # 年末の日曜に発売したAと翌月曜に発売したBは別の暦週で相対週0になる。
+        raw = pd.DataFrame(dict(bu_cd="01", bu_name="UQJP", yrssn="26Su",
+            sls_sum_id=list("AABCDA"), is_adjusted=[False, True, True, True, False, False],
+            adjst_val=[1, .9, 1.1, 3000, 1, 1], sls_qty=[0,10,20,1,25,0],
+            eligible_min_sale_st_date=pd.to_datetime(["2025-12-28"]*2 + ["2025-12-29"]*3 + ["2025-12-28"]),
+            sales_week=pd.to_datetime(["2025-12-15","2025-12-22"] + ["2025-12-29"]*4)))
+        g = dd.launch_weeks(raw).set_index("weeks_from_start")
+        self.assertEqual(list(g.index), [-1,0,1])
+        self.assertEqual(g.at[0, "sls_sum_cnt"], 4)
+        self.assertEqual(g.at[0, "adjusted_count"], 3)
+        self.assertEqual(g.at[0, "adjusted_median"], 1.1)
+        self.assertAlmostEqual(g.at[0, "adjusted_weighted"], 3031/31)
+        self.assertEqual(g.at[0, "up_count"], 2)
+        self.assertEqual(g.at[0, "down_count"], 1)
+        self.assertTrue(pd.isna(g.at[-1, "adjusted_median"]))
+        self.assertEqual(dd.launch_weeks(raw.drop(index=3)).query("weeks_from_start == 0").adjusted_median.iloc[0], 1)
+
+    def test_launch_views(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        data = self.frames["launch"]
+        for fig in [plots.page_launch_rates(data), plots.page_weekly_trend(data, relative=True)]:
+            try:
+                fig.canvas.draw()
+                self.assertTrue(any(t.get_text() == "n" for t in fig.axes[0].texts))
+                self.assertIn(0, fig.axes[0].get_xticks())
+            finally:
+                plt.close(fig)
+
     def test_extreme_index_plot(self):
         from cpp_report import report_plots as plots
         import matplotlib.pyplot as plt
@@ -78,6 +116,7 @@ class LogicTest(unittest.TestCase):
                                    sales_week=pd.date_range("2025-11-03", periods=2, freq="7D"),
                                    sls_qty_sum=[100, 120], adjusted_plan_qty_sum=[10, 20],
                                    mean=[1, 2300], adjusted_mean=[.7, 3000],
+                                   adjusted_median=[.7, 120], adjusted_count=[1,3],
                                    weighted=[1, 1.5], adjusted_weighted=[.8, 2]))
         for adjusted in [False, True]:
             fig = plots.page_weekly_trend(weekly, adjusted_only=adjusted)
@@ -89,17 +128,17 @@ class LogicTest(unittest.TestCase):
                 labels = [tick.get_text() for tick in right.get_yticklabels()]
                 self.assertEqual(labels[:6], ["0", "1", "10", "100", "1,000", "10,000"])
                 self.assertEqual(left.get_yscale(), "linear")
-                self.assertEqual(len(right.get_legend().texts), 4)
+                self.assertEqual(len(right.get_legend().texts), 5 if adjusted else 4)
                 self.assertEqual(left.lines[0].get_ydata()[-1], 20 if adjusted else 120)
-                self.assertEqual(right.lines[-2].get_ydata()[-1], 3000 if adjusted else 2300)
-                self.assertEqual(right.lines[-1].get_ydata()[-1], 2 if adjusted else 1.5)
+                self.assertEqual(right.lines[1].get_ydata()[-1], 3000 if adjusted else 2300)
+                self.assertEqual(right.lines[2].get_ydata()[-1], 2 if adjusted else 1.5)
             finally:
                 plt.close(fig)
 
     def test_weekly_trends_zero_and_extreme(self):
         b = pd.DataFrame(dict(bu_name=["UQJP"]*2, yrssn="26Sp", sales_week=[1,2],
                               sls_qty_sum=[100,0], sls_sum_cnt=[2,1], index_sum=[1001,1],
-                              qty_index_sum=[1099,0], adjusted_count=[1,0],
+                              qty_index_sum=[1099,0], adjusted_count=[1,0], adjusted_median=[1000,None],
                               adjusted_plan_qty_sum=[1,0], adjusted_index_sum=[1000,0],
                               adjusted_qty_index_sum=[1000,0]))
         w = rl.weekly_trends(b)

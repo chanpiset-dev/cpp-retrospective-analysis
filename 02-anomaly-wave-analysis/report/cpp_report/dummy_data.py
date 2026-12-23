@@ -99,6 +99,20 @@ def derive(df):
     return df
 
 
+def launch_weeks(w):
+    start = pd.to_datetime(w.eligible_min_sale_st_date).dt.to_period("W-SUN").dt.start_time
+    a = w.adjst_val.where(w.is_adjusted)
+    q = w.sls_qty.where(w.is_adjusted, 0)
+    keys = ["bu_cd", "bu_name", "yrssn", "weeks_from_start"]
+    out = w.assign(weeks_from_start=(w.sales_week - start).dt.days // 7,
+                   value=a, qty=q, product=a*q, up=a.ge(1.1), down=a.le(.9)).groupby(
+        keys, as_index=False).agg(sls_sum_cnt=("sls_sum_id", "nunique"), adjusted_count=("is_adjusted", "sum"),
+            up_count=("up", "sum"), down_count=("down", "sum"), adjusted_plan_qty_sum=("qty", "sum"),
+            adjusted_mean=("value", "mean"), adjusted_median=("value", "median"), product=("product", "sum"))
+    out["adjusted_weighted"] = out.pop("product") / out.adjusted_plan_qty_sum.where(out.adjusted_plan_qty_sum > 0)
+    return out
+
+
 def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dept=1):
     """q1〜q7 と同じ形のDataFrame辞書。"""
     w = make_weekly(n_per_group, seed)
@@ -115,6 +129,8 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
             qt = w.groupby(key + ["sales_week"]).sls_qty.sum().rename("total_plan_qty_sum")
             full = full.merge(qs.reset_index(), on=key + ["sales_week", cat], how="left").merge(qt.reset_index(), on=key + ["sales_week"], how="left")
             cq = w[w.reason == "意思入れあり"]
+            med = cq.groupby(key + ["sales_week"]).adjst_val.median().rename("adjusted_median")
+            full = full.join(med, on=key + ["sales_week"])
             cqs = cq.groupby(key + ["sales_week", cat]).sls_qty.sum().rename("adjusted_plan_qty_sum")
             cqt = cq.groupby(key + ["sales_week"]).sls_qty.sum().rename("total_adjusted_plan_qty_sum")
             full = full.merge(cqs.reset_index(), on=key + ["sales_week", cat], how="left").merge(cqt.reset_index(), on=key + ["sales_week"], how="left")
@@ -206,5 +222,6 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
             w[["bu_cd", "yrssn", "sls_sum_id", "sales_week", "sls_qty", "adjst_val", "reason",
                "is_adjusted", "is_peak_week", "is_near_peak"]], on=["bu_cd", "yrssn", "sls_sum_id"])
     from .index_distribution import synthetic_distribution
+    frames["launch"] = launch_weeks(w)
     frames["distribution"] = synthetic_distribution(w)
     return {k: prepare(k, v) for k, v in frames.items()}

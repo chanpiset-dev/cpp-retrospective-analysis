@@ -551,25 +551,47 @@ def page_dept_weekly(dept_reason, min_sls_sum=MIN_N, business=None):
     return fig
 
 
-def page_weekly_trend(weekly, *, adjusted_only=False):
+def _count_row(ax, x, values, label):
+    """週ごとの件数をプロットと同じ横位置に置く。欠測はゼロと区別する。"""
+    ax.tick_params(axis="x", pad=16)
+    ax.text(-.01, -.055, label, transform=ax.transAxes, ha="right", va="top", fontsize=7)
+    for pos, n in zip(x, values):
+        ax.text(pos, -.055, "—" if pd.isna(n) else f"{int(n)}", transform=ax.get_xaxis_transform(),
+                ha="center", va="top", fontsize=6 if len(x) <= 34 else 5, color=MUTED)
+
+
+def page_weekly_trend(weekly, *, adjusted_only=False, relative=False):
     """同じ週・同じ対象の計画数量と指数を左右の軸で表示する。"""
     import matplotlib.dates as mdates
     from matplotlib.ticker import StrMethodFormatter, MaxNLocator
 
+    adjusted_only = adjusted_only or relative
     prefix = "adjusted_" if adjusted_only else ""
     qty = "adjusted_plan_qty_sum" if adjusted_only else "sls_qty_sum"
     means = [prefix + "mean", prefix + "weighted"]
     scope = "図1h　その週に意思入れありの集約" if adjusted_only else "図1g　全集約"
     rows = rl.bu_list(weekly)
-    fig, axes = _grid(rows, scope + "　｜　週別の計画数量と意思入れ指数",
-                      "単純平均は各集約を等しく扱い、加重平均は補正後計画数量で重み付け。分母が0の平均は空白。縦軸はパネル別。指数は数量の補正倍率とは限らない。",
-                      figsize=(17, 2.8 * len(rows) + 2))
+    if relative:
+        scope = "図1j　販売開始からの相対週別・意思入れありの集約"
+    note = "単純平均は各集約を等しく扱い、加重平均は補正後計画数量で重み付け。分母が0の指数は空白。縦軸はパネル別。"
+    if adjusted_only:
+        note += "n は各週の意思入れあり集約数。中央値は各集約の指数を順に並べた中央の値。"
+    if relative:
+        note += "0は販売開始週。負は開始前。"
+    else:
+        note += "指数は数量の補正倍率とは限らない。"
+    fig, axes = _grid(rows, scope + "　｜　週別の計画数量と意思入れ指数", note,
+                      figsize=(18, (3.25 if adjusted_only else 2.8) * len(rows) + 2))
+    key = "weeks_from_start" if relative else "sales_week"
     for j, season in enumerate(rl.SEASONS):
         part = weekly[weekly.yrssn == season]
-        weeks = pd.date_range(part.sales_week.min(), part.sales_week.max(), freq="7D") if len(part) else []
+        if relative:
+            weeks = np.arange(weekly[key].min(), weekly[key].max()+1)
+        else:
+            weeks = pd.date_range(part.sales_week.min(), part.sales_week.max(), freq="7D") if len(part) else []
         for i, bu in enumerate(rows):
             ax = axes[i, j]
-            g = part[part.bu_name == bu].set_index("sales_week")
+            g = part[part.bu_name == bu].set_index(key)
             if g.empty:
                 ax.set_axis_off()
                 continue
@@ -583,7 +605,8 @@ def page_weekly_trend(weekly, *, adjusted_only=False):
             if y.max() > 0:
                 peaks = y[y == y.max()]
                 ax.scatter(peaks.index, peaks, color=blue, edgecolors="white", zorder=4)
-                caption.append(f"数量ピーク {peaks.index[0]:%m/%d}  {y.max():,.0f}" +
+                when = f"{peaks.index[0]:+d}週" if relative else f"{peaks.index[0]:%m/%d}"
+                caption.append(f"数量ピーク {when}  {y.max():,.0f}" +
                                (f"（同率{len(peaks)}週）" if len(peaks) > 1 else ""))
             ax.set_ylim(0, max(1, y.max() * 1.32))
             ax.yaxis.set_major_locator(MaxNLocator(5))
@@ -594,8 +617,19 @@ def page_weekly_trend(weekly, *, adjusted_only=False):
                                  label="指数・単純平均（右）")
             weighted, = right.plot(weeks, g[means[1]], "-o", ms=3, lw=1.45, color="#cf5509",
                                    label="指数・加重平均（右）")
-            high = max(1, g[means].max().max())
-            low = min(0, g[means].min().min())
+            handles = [volume, simple, weighted]
+            plotted = list(means)
+            if adjusted_only:
+                median, = right.plot(weeks, g.adjusted_median, ":D", ms=3, lw=1.55,
+                                     color="#00755a", markerfacecolor="white", label="指数・中央値（右）")
+                handles.append(median)
+                plotted.append("adjusted_median")
+                _count_row(ax, weeks, g.adjusted_count, "n")
+            if relative:
+                ax.axvline(0, color="#586576", lw=.8)
+                ax.set_xlim(weeks[0]-.6, weeks[-1]+.6)
+            high = max(1, g[plotted].max().max())
+            low = min(0, g[plotted].min().min())
             # 凡例の余白は対数目盛でも描画上の高さで確保する。
             if high > 5 and low == 0:
                 right.set_yscale("symlog", linthresh=1)
@@ -615,14 +649,55 @@ def page_weekly_trend(weekly, *, adjusted_only=False):
                 right.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
             else:
                 right.yaxis.set_major_formatter(StrMethodFormatter("{x:,.4g}"))
-            right.legend(handles=[volume, simple, weighted, baseline], loc="upper center", ncol=4,
-                         fontsize=8, frameon=False, columnspacing=1.4, borderaxespad=.25)
+            handles.append(baseline)
+            right.legend(handles=handles, loc="upper center", ncol=len(handles), handlelength=1.65,
+                         fontsize=7.5, frameon=False, columnspacing=1.05, borderaxespad=.3)
             ax.set_title("    ".join(caption), loc="left", fontsize=10)
-            ax.set_xticks(weeks[::max(1, (len(weeks)+11)//12)])
-            ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
+            if relative:
+                ax.set_xticks(weeks[weeks % 2 == 0])
+            else:
+                ax.set_xticks(weeks[::max(1, (len(weeks)+11)//12)])
+                ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
             for axis in (ax, right):
                 axis.tick_params(labelsize=8)
                 axis.spines["top"].set_visible(False)
             ax.grid(axis="y", alpha=.15)
+    _finish(fig)
+    return fig
+
+
+def page_launch_rates(launch):
+    """販売開始週にそろえた意思入れ率。分母は観測できた集約に限る。"""
+    from matplotlib.ticker import PercentFormatter
+    rows = rl.bu_list(launch)
+    fig, axes = _grid(rows, "図1i　販売開始から何週目に意思入れが多いか",
+        "条件を満たす単品の最早販売開始日を含む月曜始まりの週が0。負は販売開始前。棒の高さ＝意思入れあり集約数 ÷ n。n はその相対週に観測された全集約数（数量ゼロを含む）。端の週は分母に注意。",
+        figsize=(18, 3.1 * len(rows) + 2))
+    weeks = np.arange(launch.weeks_from_start.min(), launch.weeks_from_start.max()+1)
+    for (i, j), ax in np.ndenumerate(axes):
+        bu, season = rows[i], rl.SEASONS[j]
+        g = launch[(launch.bu_name == bu) & (launch.yrssn == season)]
+        if g.empty:
+            _empty(ax)
+            continue
+        g = g.set_index("weeks_from_start").reindex(weeks)
+        den = g.sls_sum_cnt
+        up, down = g.up_count / den, g.down_count / den
+        ax.axvspan(-.5, 3.5, color="#e6e9ee", zorder=0)
+        ax.bar(weeks, up, color=UP_COLOR, label="上方（1.1以上）")
+        ax.bar(weeks, down, bottom=up, color=DOWN_COLOR, label="下方（0.9以下）")
+        _inside_key(ax, [Patch(color=UP_COLOR, label="上方（1.1以上）"),
+                         Patch(color=DOWN_COLOR, label="下方（0.9以下）"),
+                         Patch(color="#e6e9ee", label="初期4週（0〜3）")])
+        ax.set_title(f"{bu}    {season}", loc="left", fontsize=10)
+        ax.set_xlim(weeks[0]-.6, weeks[-1]+.6)
+        ax.set_xticks(weeks[weeks % 2 == 0])
+        ax.set_ylim(0, 1.23)
+        ax.set_yticks(np.linspace(0, 1, 5))
+        ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        ax.tick_params(labelsize=8)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y", alpha=.2)
+        _count_row(ax, weeks, den, "n")
     _finish(fig)
     return fig

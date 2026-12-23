@@ -5,12 +5,16 @@
 WITH base AS (
   SELECT
     bu_cd, bu_name, yrssn, sales_week, sls_sum_id, is_adjusted, sls_qty, adjst_val,
+    -- 図1h。指数帯に分ける前に、その週の意思入れあり集約の中央値を求める。
+    PERCENTILE_CONT(IF(is_adjusted, CAST(adjst_val AS FLOAT64), NULL), 0.5)
+      OVER (PARTITION BY bu_cd, yrssn, sales_week) AS adjusted_median,
     IFNULL(index_band, ERROR('adjst_val が欠損しています。対象週を確認してください')) AS index_band
   FROM `{table}`
 ),
 total_per_group AS (
   SELECT
     bu_cd, bu_name, yrssn, sales_week,
+    MAX(adjusted_median) AS adjusted_median,
     COUNT(DISTINCT sls_sum_id) AS total_sls_sum_cnt,
     COUNT(DISTINCT IF(is_adjusted, sls_sum_id, NULL)) AS total_adjusted_count,
     SUM(sls_qty) AS total_plan_qty_sum,
@@ -36,6 +40,7 @@ SELECT
   g.sales_week,
   g.index_band,
   g.band_order,
+  MAX(g.adjusted_median) AS adjusted_median,
   COUNT(DISTINCT x.sls_sum_id) AS sls_sum_cnt,
   COUNT(DISTINCT IF(x.is_adjusted, x.sls_sum_id, NULL)) AS adjusted_count,
   IFNULL(SUM(x.sls_qty), 0) AS sls_qty_sum,

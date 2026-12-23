@@ -22,7 +22,10 @@ QUERIES = {
     "distribution": ("q0_index_distribution.sql", dist.COLUMNS),
     "index_band": ("q1_index_band.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "index_band", "sls_sum_cnt", "adjusted_count", "total_sls_sum_cnt", "total_adjusted_count",
                                                      "sls_qty_sum", "adjusted_plan_qty_sum", "total_plan_qty_sum", "total_adjusted_plan_qty_sum",
-                                                     "index_sum", "adjusted_index_sum", "qty_index_sum", "adjusted_qty_index_sum"]),
+                                                     "index_sum", "adjusted_index_sum", "qty_index_sum", "adjusted_qty_index_sum", "adjusted_median"]),
+    "launch": ("q9_launch_week.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_start", "sls_sum_cnt",
+                "adjusted_count", "up_count", "down_count", "adjusted_plan_qty_sum",
+                "adjusted_mean", "adjusted_weighted", "adjusted_median"]),
     "reason": ("q2_reason.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "reason", "sls_sum_cnt", "total_sls_sum_cnt"]),
     "direction": ("q3_candidate_direction.sql", ["bu_cd", "bu_name", "yrssn", "index_direction", "adjst_band", "adjusted_week_count", "adjusted_count", "adjst_p50"]),
     "peak_offset": ("q4_peak_offset.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_peak", "adjusted_up_cnt", "adjusted_down_cnt", "adjusted_week_count", "unadjusted_week_count", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "zero_week_cnt", "plan_week_count"]),
@@ -132,6 +135,19 @@ def check_frames(frames):
             bins.groupby(keys)[col].sum().eq(s.groupby(keys)[col].sum()).all())
     checks["図0bの時期別件数"] = bool((bins.pre_count + bins.early_count + bins.later_count == bins.adjusted_week_count).all())
     checks["図0aの区分が有効"] = bool(bins.bin_id.isin(range(len(dist.BINS))).all())
+    launch = frames["launch"]
+    checks["図1iの上方＋下方＝意思入れあり"] = bool(
+        (launch.up_count + launch.down_count).eq(launch.adjusted_count).all())
+    checks["図1iの相対週が一意で分母が有効"] = bool(
+        not launch.duplicated(keys + ["weeks_from_start"]).any()
+        and launch.weeks_from_start.notna().all() and launch.sls_sum_cnt.gt(0).all()
+        and launch.adjusted_count.le(launch.sls_sum_cnt).all())
+    for frame, label in [(ib, "図1h"), (launch, "図1j")]:
+        count = frame.total_adjusted_count if label == "図1h" else frame.adjusted_count
+        checks[label + "の中央値の有無と件数が一致"] = bool(frame.adjusted_median.notna().eq(count.gt(0)).all())
+    for col in ["sls_sum_cnt", "adjusted_count", "adjusted_plan_qty_sum"]:
+        a, b = ib.groupby(keys)[col].sum(), launch.groupby(keys)[col].sum()
+        checks["暦週と相対週の合計が一致 " + col] = bool(a.index.equals(b.index) and np.allclose(a, b))
     return checks
 
 
@@ -197,7 +213,9 @@ def weekly_trends(bands):
     """区分別の加算可能な列だけを合算。週合計列は各区分に反復されるので使わない。"""
     cols = ["sls_qty_sum", "adjusted_plan_qty_sum", "sls_sum_cnt", "adjusted_count",
             "index_sum", "adjusted_index_sum", "qty_index_sum", "adjusted_qty_index_sum"]
-    w = bands.groupby(["bu_name", "yrssn", "sales_week"], as_index=False)[cols].sum()
+    # 同じ週の中央値が各指数帯に繰り返されるため、1件だけ採用する。
+    w = bands.groupby(["bu_name", "yrssn", "sales_week"], as_index=False).agg(
+        {**dict.fromkeys(cols, "sum"), "adjusted_median": "first"})
     for prefix, qty, count in [("", "sls_qty_sum", "sls_sum_cnt"),
                                ("adjusted_", "adjusted_plan_qty_sum", "adjusted_count")]:
         w[prefix + "weighted"] = w[prefix + "qty_index_sum"] / w[qty].where(w[qty] > 0)
