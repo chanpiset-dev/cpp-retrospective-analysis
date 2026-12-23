@@ -58,7 +58,10 @@ class LogicTest(unittest.TestCase):
         p = self.frames["peak_offset"]
         parts = p.promo_week_cnt + p.normal_week_cnt + p.flat_week_cnt + p.candidate_week_cnt + p.missing_week_cnt
         self.assertTrue((parts == p.total_week_cnt).all())
-        self.assertTrue((p.nonpromo_week_cnt == p.total_week_cnt - p.promo_week_cnt).all())
+        self.assertTrue((p.noncandidate_week_cnt == p.promo_week_cnt + p.normal_week_cnt + p.flat_week_cnt).all())
+        self.assertTrue((p.classified_week_cnt == p.noncandidate_week_cnt + p.candidate_week_cnt).all())
+        self.assertTrue((p.classified_week_cnt == p.total_week_cnt - p.missing_week_cnt).all())
+        self.assertTrue((p.candidate_week_cnt == p.candidate_up_cnt + p.candidate_down_cnt).all())
 
     def test_sql_templates_format(self):
         for file, _ in rl.QUERIES.values():

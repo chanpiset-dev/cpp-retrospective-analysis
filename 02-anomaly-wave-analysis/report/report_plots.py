@@ -293,13 +293,12 @@ def _offset_data(peak_offset, bu, ssn, xs):
 
 
 def page_peak_offset(peak_offset, span=8):
-    """最も近いピーク週からの距離別の意思入れ候補週率。分母は限定・売変を除く週。±2週が近傍。"""
+    """最も近いピーク週からの距離別の意思入れ候補率。分母は判定区分「指数欠損」を除く集約×週。±2週が近傍。"""
     rows = _rows(peak_offset)
     fig, axes = _grid(rows, "図4 ピーク周辺の意思入れ候補率（事業×シーズン別）",
-                  "【計算】候補率 = 分子 ÷ 分母（集約×週のレコード単位、横軸の距離ごとに集計）。"
-                  "分子=意思入れ候補のレコード数（橙=上方、青=下方）。"
-                  "分母=全レコード数"
-                  f"数字=率（%）。横軸=最も近いピーク週との差（週、負=前）。灰色帯=ピーク近傍（±{rl.PEAK_NEAR_WEEKS}週）。")
+                  "距離別の候補率＝意思入れ候補（橙＝上方、青＝下方）÷（候補＋限定・売変＋通常範囲＋同値3週以上連続）。"
+                  "集約×週で集計し、判定が「指数欠損」の行は除外。"
+                  f"横軸＝最寄りのピークとの差（週、負＝前）。灰色帯＝±{rl.PEAK_NEAR_WEEKS}週。")
     xs = np.arange(-span, span + 1)
     for i, bu in enumerate(rows):
         for j, ssn in enumerate(rl.SEASONS):
@@ -318,12 +317,12 @@ def page_peak_offset(peak_offset, span=8):
                     ax.text(x, r, f"{r * 100:.0f}", ha="center", va="bottom", fontsize=5)
             near = g.loc[-rl.PEAK_NEAR_WEEKS:rl.PEAK_NEAR_WEEKS]
             nd = near.classified_week_cnt.sum()
-            rate = near.candidate_week_cnt.sum() / nd if nd else np.nan
+            rate_label = f"{near.candidate_week_cnt.sum() / nd:.0%}" if nd else "算出不可"
             ax.set_xticks(xs)
             ax.set_ylim(0, max(0.05, float((up + down).max()) * 1.18))
             ax.yaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
             ax.tick_params(labelsize=6)
-            ax.set_title(f"{bu} × {ssn}（近傍の候補率 {rate * 100:.0f}%、分母 {int(nd):,} 集約×週）", fontsize=8, loc="left")
+            ax.set_title(f"{bu} × {ssn}（近傍の候補率 {rate_label}、分母 {int(nd):,} 集約×週）", fontsize=8, loc="left")
             if i == 0 and j == 0:
                 ax.legend(fontsize=6, loc="upper right")
     _finish(fig)

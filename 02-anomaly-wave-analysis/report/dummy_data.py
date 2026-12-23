@@ -150,7 +150,9 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
             candidate_up_cnt=int((d.is_intent_candidate & (d.index_direction == "上方")).sum()),
             candidate_down_cnt=int((d.is_intent_candidate & (d.index_direction == "下方")).sum()),
             candidate_week_cnt=int(d.is_intent_candidate.sum()),
-            nonpromo_week_cnt=int((d.reason != "限定・売変").sum()), promo_week_cnt=int((d.reason == "限定・売変").sum()),
+            classified_week_cnt=int(d.reason.isin(["限定・売変", "通常範囲", "同値3週以上連続", "意思入れ候補"]).sum()),
+            noncandidate_week_cnt=int(d.reason.isin(["限定・売変", "通常範囲", "同値3週以上連続"]).sum()),
+            promo_week_cnt=int((d.reason == "限定・売変").sum()),
             normal_week_cnt=int((d.reason == "通常範囲").sum()), flat_week_cnt=int((d.reason == "同値3週以上連続").sum()),
             missing_week_cnt=int((d.reason == "指数欠損").sum()), total_week_cnt=len(d))),
         include_groups=False).reset_index()
