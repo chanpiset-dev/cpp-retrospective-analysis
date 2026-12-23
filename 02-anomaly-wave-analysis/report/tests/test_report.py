@@ -209,25 +209,46 @@ class LogicTest(unittest.TestCase):
                 plt.close(fig)
         self.assertEqual(*heights)
 
-    def test_weekly_and_bucket_layout(self):
+    def test_weekly_layout(self):
         from cpp_report import report_plots as plots
         import matplotlib.pyplot as plt
         plots.setup_font()
         data = self.frames["dept_reason"]
-        for fig in (plots.page_dept_weekly(data), plots.page_dept_weekly(data, min_sls_sum=1, business="UQJP"),
-                    plots.page_adjusted_weeks(self.frames["weeks_dist"])):
+        for fig in (plots.page_dept_weekly(data), plots.page_dept_weekly(data, min_sls_sum=1, business="UQJP")):
             try:
                 fig.canvas.draw()
                 for ax in fig.axes[:2]:
                     self.assertAlmostEqual(ax.bbox.height / fig.dpi / len(ax.get_yticks()), .46)
-                    if ax.containers:
-                        self.assertAlmostEqual(ax.containers[0][0].get_height(), .68)
-                        self.assertGreaterEqual(ax.get_legend().get_window_extent().y0, ax.bbox.y1 - 1)
-                    else:
-                        self.assertEqual([t.get_text() for t in ax.get_yticklabels()],
-                                         [t.get_text() for t in fig.axes[0].get_yticklabels()])
+                    self.assertEqual([t.get_text() for t in ax.get_yticklabels()],
+                                     [t.get_text() for t in fig.axes[0].get_yticklabels()])
             finally:
                 plt.close(fig)
+
+    def test_histogram_one_week_bins(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        data = pd.DataFrame(dict(bu_name="UQJP", yrssn="26Sp",
+                                 adjusted_week_count=[1,3,4,5,12], adjusted_count=[4,1,2,2,1]))
+        fig = plots.page_adjusted_weeks(data)
+        try:
+            ax = fig.axes[0]
+            self.assertEqual(list(ax.get_xticks()), list(range(1,13)))
+            self.assertEqual([b.get_height() for b in ax.patches],
+                             [.4,0,.1,.2,.2,0,0,0,0,0,0,.1])
+            self.assertEqual([t.get_text() for t in ax.texts], ["4","1","2","2","1"])
+        finally:
+            plt.close(fig)
+
+    def test_histogram_matches_raw(self):
+        raw = dd.make_weekly(12)
+        keys = ["bu_name","yrssn"]
+        counts = raw.groupby(keys + ["sls_sum_id"]).is_adjusted.sum()
+        expected = counts[counts > 0].reset_index(name="adjusted_week_count")
+        by = keys + ["adjusted_week_count"]
+        actual = self.frames["weeks_dist"]
+        pd.testing.assert_series_equal(actual[actual.bu_name != rl.TOTAL].groupby(by).adjusted_count.sum(),
+                                       expected.groupby(by).size(), check_names=False)
 
     def test_panel_keys(self):
         from cpp_report import report_plots as plots
@@ -236,8 +257,7 @@ class LogicTest(unittest.TestCase):
         for render, key, n in [(plots.page_adjusted_direction, "direction", 2),
                                (plots.page_peak_offset, "peak_offset", 3),
                                (plots.page_peak_offset_reason, "peak_offset", 6),
-                               (plots.page_dept_direction, "summary", 3),
-                               (plots.page_adjusted_weeks, "weeks_dist", 4)]:
+                               (plots.page_dept_direction, "summary", 3)]:
             fig = render(self.frames[key])
             try:
                 panels = [ax for ax in fig.axes if ax.containers]

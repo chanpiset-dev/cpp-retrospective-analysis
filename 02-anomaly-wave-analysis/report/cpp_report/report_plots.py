@@ -244,32 +244,46 @@ def page_adjusted_direction(direction):
     return fig
 
 
-def page_adjusted_weeks(weeks_dist):
-    """図8: 意思入れあり集約の調整週数分布（シェア）。行=事業(+全事業)、列=シーズン。"""
-    rows = _rows(weeks_dist)
-    fig, axes = _row_panels(len(rows), "図8 意思入れあり集約の調整週数分布",
-        "各行は意思入れあり集約数（括弧内）を100%とした構成比。週数は評価期間内の合計で、連続性は問わない。")
-    colors = ["#f6d7b0", "#f0a868", "#e8743b", "#a8421a"]
-    for ax, ssn in zip(axes[0], rl.SEASONS):
-        sub = weeks_dist[weeks_dist.yrssn == ssn]
-        pv = sub.pivot_table(index="bu_name", columns="adjusted_weeks_bucket", values="adjusted_count", aggfunc="sum")
-        pv = pv.reindex(index=rows, columns=rl.WEEKS_BUCKETS).fillna(0)
-        tot = pv.sum(axis=1)
-        share = pv.div(tot.replace(0, np.nan), axis=0).fillna(0)
-        left = np.zeros(len(rows))
-        for col, color in zip(rl.WEEKS_BUCKETS, colors):
-            ax.barh(range(len(rows)), share[col], height=BAR_HEIGHT, left=left, color=color, label=col)
-            for k, v in enumerate(share[col]):
-                if v >= 0.06:
-                    ax.text(left[k] + v / 2, k, f"{v * 100:.0f}%", ha="center", va="center", fontsize=7)
-            left += share[col].to_numpy()
-        ax.set_yticks(range(len(rows)), [f"{r} ({int(t):,})" for r, t in zip(rows, tot)], fontsize=8)
-        _bar_axis(ax, ssn, len(rows), len(colors))
-    _finish_rows(fig)
+def page_adjusted_weeks(weeks_dist, summary=None):
+    """図8。各集約を累計週数の整数値に1回だけ計上。事業別の分母で割合を比較する。"""
+    from matplotlib.ticker import PercentFormatter
+
+    rows = _rows(summary if summary is not None else weeks_dist)
+    fig, axes = _grid(rows, "図8　意思入れあり集約の累計意思入れ週数（1週刻み）",
+        "横軸は評価期間内の累計週数（連続性は問わない）。棒の高さは1週以上意思入れありの集約数（n）に占める割合。棒上の数字は集約数。0件の週数は棒なし。")
+    weeks = np.arange(1, 1 + (int(weeks_dist.adjusted_week_count.max()) if len(weeks_dist) else 1))
+    keys = ["bu_name", "yrssn"]
+    freq = weeks_dist.groupby(keys + ["adjusted_week_count"]).adjusted_count.sum()
+    peak = (freq / freq.groupby(level=[0, 1]).transform("sum")).max()
+    top = min(1, max(.1, np.ceil(peak * 10) / 10))
+    for (i, j), ax in np.ndenumerate(axes):
+        bu, season = rows[i], rl.SEASONS[j]
+        g = weeks_dist[(weeks_dist.bu_name == bu) & (weeks_dist.yrssn == season)]
+        count = g.groupby("adjusted_week_count").adjusted_count.sum().reindex(weeks, fill_value=0)
+        n = int(count.sum())
+        ax.set_title(f"{bu} × {season}    n = {n:,} 集約", fontsize=9, loc="left")
+        if not n:
+            _empty(ax, "該当集約なし")
+            continue
+        share = count.to_numpy(dtype=float) / n
+        ax.bar(weeks, share, width=.9, color="#226a99", zorder=2)
+        for week, value, k in zip(weeks, share, count):
+            if k:
+                ax.annotate(f"{k:,}", (week, value), xytext=(0, 2), textcoords="offset points",
+                            ha="center", va="bottom", fontsize=7 if len(weeks) <= 18 else 6)
+        ax.set_xlim(.5, weeks[-1] + .5)
+        ax.set_xticks(weeks)
+        ax.set_ylim(0, top * 1.2)
+        ax.set_yticks(np.linspace(0, top, 5))
+        ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=1 if int(round(top*10)) % 2 else 0))
+        ax.grid(axis="y", color="#e6e9ee", zorder=0)
+        ax.tick_params(labelsize=7)
+        ax.spines[["top", "right"]].set_visible(False)
+    _finish(fig)
     return fig
 
 
-# 図6〜8。寸法はインチ、棒の太さは行高に対する比率。
+# 図6・7。寸法はインチ、棒の太さは行高に対する比率。
 ROW_HEIGHT = .46
 BAR_HEIGHT = .68
 ROW_TOP, ROW_BOTTOM = 1.32, .63

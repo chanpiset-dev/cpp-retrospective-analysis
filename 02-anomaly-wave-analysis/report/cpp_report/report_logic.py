@@ -33,11 +33,10 @@ QUERIES = {
     "peak_offset": ("q4_peak_offset.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_peak", "adjusted_up_cnt", "adjusted_down_cnt", "adjusted_week_count", "unadjusted_week_count", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "zero_week_cnt", "plan_week_count"]),
     "summary": ("q5_summary.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_cnt", "adjusted_count", "adjusted_near_peak_sls_sum_cnt", "up_sls_sum_cnt", "down_sls_sum_cnt", "both_sls_sum_cnt", "multi_peak_sls_sum_cnt", "adjusted_week_count", "plan_week_count", "total_plan_qty", "adjusted_plan_qty", "median_adjusted_deviation"]),
     "dept_reason": ("q6_dept_reason.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sales_week", "sls_sum_cnt", "adjusted_count", "zero_sls_sum_cnt", "promo_sls_sum_cnt", "flat_sls_sum_cnt", "normal_sls_sum_cnt"]),
-    "weeks_dist": ("q8_candidate_weeks_dist.sql", ["bu_cd", "bu_name", "yrssn", "adjusted_weeks_bucket", "adjusted_count"]),
+    "weeks_dist": ("q8_candidate_weeks_dist.sql", ["bu_cd", "bu_name", "yrssn", "adjusted_week_count", "adjusted_count"]),
     "detail": ("q7_top_n_detail.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_id", "qty_rank", "rank_qty", "sales_week", "sls_qty", "adjst_val", "reason", "is_adjusted", "is_peak_week", "is_near_peak"]),
 }
 ADJST_BANDS = ["<0.5", "0.5-0.7", "[0.7,0.9]", "1.1-1.3", "1.3-1.5", "1.5-2", "2-3", "3-5", ">=5"]
-WEEKS_BUCKETS = ["1週", "2週", "3-4週", "5週以上"]
 RANK_EXPR = {"total": "SUM(sls_qty)", "peak": "MAX(sls_qty)"}
 DATE_COLUMNS = ["sales_week"]
 
@@ -130,6 +129,21 @@ def check_frames(frames):
     checks["図3の全件が表示区分内"] = bool(d.adjst_band.isin(ADJST_BANDS).all())
     checks["図3と表Fの意思入れあり週数"] = bool(
         d.loc[d.bu_name != TOTAL, "adjusted_week_count"].sum() == s.adjusted_week_count.sum())
+    dist8 = frames["weeks_dist"]
+    detail8 = dist8[dist8.bu_name != TOTAL]
+    keys8 = ["bu_cd", "yrssn"]
+    checks["図8の週数は正の整数"] = bool(
+        (dist8.adjusted_week_count.ge(1) & dist8.adjusted_week_count.mod(1).eq(0)).all())
+    for col, weights in [("adjusted_count", detail8.adjusted_count),
+                         ("adjusted_week_count", detail8.adjusted_count * detail8.adjusted_week_count)]:
+        expected = s.groupby(keys8)[col].sum()
+        actual = detail8.assign(freq=weights).groupby(keys8).freq.sum()
+        checks["図8と表Fの一致 " + col] = bool(
+            actual.sub(expected, fill_value=0).eq(0).all())
+    by_week = ["yrssn", "adjusted_week_count"]
+    totals = dist8[dist8.bu_name == TOTAL].groupby(by_week).adjusted_count.sum()
+    checks["図8の全事業と事業別の合計が一致"] = bool(
+        detail8.groupby(by_week).adjusted_count.sum().sub(totals, fill_value=0).eq(0).all())
     bins = frames["distribution"]
     keys = ["bu_cd", "yrssn"]
     for col in ("plan_week_count", "adjusted_week_count"):

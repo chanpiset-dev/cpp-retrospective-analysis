@@ -187,10 +187,9 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
         adjst_p25=("adjst_val", lambda s: s.quantile(.25)),
         adjst_p50=("adjst_val", "median"),
         adjst_p75=("adjst_val", lambda s: s.quantile(.75))).reset_index()
-    wk = c.groupby(key + ["sls_sum_id"]).size().rename("n").reset_index()
-    wk["adjusted_weeks_bucket"] = pd.cut(wk.n, [0, 1, 2, 4, np.inf], labels=["1週", "2週", "3-4週", "5週以上"]).astype(str)
+    wk = c.groupby(key + ["sls_sum_id"]).size().rename("adjusted_week_count").reset_index()
     wk_all = pd.concat([wk, wk.assign(bu_cd="99", bu_name="全事業")])
-    frames["weeks_dist"] = wk_all.groupby(key + ["adjusted_weeks_bucket"]).size().rename("adjusted_count").reset_index()
+    frames["weeks_dist"] = wk_all.groupby(key + ["adjusted_week_count"]).size().rename("adjusted_count").reset_index()
     frames["peak_offset"] = w.groupby(key + ["weeks_from_peak"]).apply(
         lambda d: pd.Series(dict(
             adjusted_up_cnt=int((d.is_adjusted & (d.index_direction == "上方")).sum()),
