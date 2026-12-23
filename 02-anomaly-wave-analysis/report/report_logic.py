@@ -11,7 +11,7 @@ DEFAULT_TABLE = "fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_weekly_
 SQL_TABLE_IN_FILE = "fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_weekly_adjustment"
 
 TOTAL = "全事業"
-BU_ORDER = ["JP", "CN", "US", "KR", "EU", "TW"]
+BU_ORDER = ["UQJP", "FRCN", "UQUS", "FRLK", "UQEU", "UQTW"]
 SEASONS = ["26Sp", "26Su"]
 BAND_LABELS = ["<0.5", "0.5-0.7", "[0.7,0.9]", "(0.9,1.1)", "1.1-1.3", "1.3-1.5", "1.5-2", "2-3", "3-5", ">=5"]
 REASON_LABELS = ["通常範囲", "同値3週以上連続", "限定・売変", "意思入れあり", "計画数量ゼロ"]

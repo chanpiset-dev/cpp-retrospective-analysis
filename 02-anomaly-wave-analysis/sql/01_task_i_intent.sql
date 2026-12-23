@@ -4,7 +4,7 @@
 -- 入力: タスク①の sls_sum_weekly_sales_plan_snapshot と同じ中間テーブル。
 --
 -- 適用する対象条件:
---   * 対象事業: 01/03/04/05/07/10（JP/CN/US/KR/EU/TW）
+--   * 対象事業: 01/03/04/05/07/10（UQJP/FRCN/UQUS/FRLK/UQEU/UQTW）
 --   * 26Sp・26Su
 --   * 80番台部門を除外（タスク①と同じSKU属性の代表部門）
 --   * 2025-08-25断面に週次レコードが存在する販売集約
@@ -150,12 +150,12 @@ snapshot_base AS (
   SELECT
     p.bu_cd,
     CASE LPAD(p.bu_cd, 2, '0')
-      WHEN '01' THEN 'JP'
-      WHEN '03' THEN 'CN'
-      WHEN '04' THEN 'US'
-      WHEN '05' THEN 'KR'
-      WHEN '07' THEN 'EU'
-      WHEN '10' THEN 'TW'
+      WHEN '01' THEN 'UQJP'
+      WHEN '03' THEN 'FRCN'
+      WHEN '04' THEN 'UQUS'
+      WHEN '05' THEN 'FRLK'
+      WHEN '07' THEN 'UQEU'
+      WHEN '10' THEN 'UQTW'
     END AS bu_name,
     p.sls_sum_id,
     t.yrssn,

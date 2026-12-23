@@ -154,8 +154,8 @@ counts AS (
   GROUP BY GROUPING SETS ((bu_cd, yrssn), (bu_cd), (yrssn), ())
 )
 SELECT
-  CASE business WHEN '01' THEN 'JP' WHEN '03' THEN 'CN' WHEN '04' THEN 'US'
-    WHEN '05' THEN 'KR' WHEN '07' THEN 'EU' WHEN '10' THEN 'TW' ELSE business END AS bu_name,
+  CASE business WHEN '01' THEN 'UQJP' WHEN '03' THEN 'FRCN' WHEN '04' THEN 'UQUS'
+    WHEN '05' THEN 'FRLK' WHEN '07' THEN 'UQEU' WHEN '10' THEN 'UQTW' ELSE business END AS bu_name,
   season AS yrssn,
   base_n, md_n, md_start_n, final_n,
   -- 適用順 M → S → E。下記3件の合計が全体の減少数。

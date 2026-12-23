@@ -13,7 +13,7 @@ import report_logic as rl  # noqa: E402
 def _weekly(qty, idx):
     weeks = pd.date_range("2025-11-03", periods=len(qty), freq="7D")
     return dd.derive(pd.DataFrame(dict(
-        bu_cd="01", bu_name="JP", sls_sum_id="A", yrssn="26Sp", dept_cd_name="11: X",
+        bu_cd="01", bu_name="UQJP", sls_sum_id="A", yrssn="26Sp", dept_cd_name="11: X",
         snapshot_week=pd.Timestamp("2025-08-25"), sales_week=weeks, adjst_val=idx, sls_qty=qty,
         prom_perd=0.0, mkdn_rtio=0.0)))
 

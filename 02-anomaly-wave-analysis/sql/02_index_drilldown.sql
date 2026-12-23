@@ -1,5 +1,5 @@
 -- 図0の追加確認（任意・参照専用）。最初は事業×シーズン。
--- 例：business='JP', season='26Su' で部門別、さらにdepartmentに部門名を指定すると商品群別。
+-- 例：business='UQJP', season='26Su' で部門別、さらにdepartmentに部門名を指定すると商品群別。
 WITH settings AS (
   SELECT CAST(NULL AS STRING) AS business, CAST(NULL AS STRING) AS season,
          CAST(NULL AS STRING) AS department, 1000 AS threshold

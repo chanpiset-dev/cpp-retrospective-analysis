@@ -11,7 +11,7 @@ from index_distribution import tail_summary, export_bins, synthetic_distribution
 class DistributionTest(unittest.TestCase):
     def test_boundaries_and_tail(self):
         values = [-1, 0, .5, .9, .95, 1, 1.01, 1.1, 2, 5, 10, 50, 100, 500, 1000, 2000, 5000, 10000, 12345]
-        w = pd.DataFrame(dict(bu_cd="01", bu_name="JP", yrssn="26Su", sls_sum_id="A",
+        w = pd.DataFrame(dict(bu_cd="01", bu_name="UQJP", yrssn="26Su", sls_sum_id="A",
                               sales_week=pd.date_range("2025-12-01", periods=len(values), freq="7D"),
                               eligible_min_sale_st_date=pd.Timestamp("2025-12-10"), sls_qty=10, adjst_val=values))
         w.loc[0, "sls_qty"] = 0
@@ -32,7 +32,7 @@ class DistributionTest(unittest.TestCase):
         self.assertTrue(pd.isna(tails.loc["pre_count", "pct_ge_5"]))
 
     def test_prelaunch_and_monday(self):
-        w = pd.DataFrame(dict(bu_cd="01", bu_name="JP", yrssn="26Su", sls_sum_id="A",
+        w = pd.DataFrame(dict(bu_cd="01", bu_name="UQJP", yrssn="26Su", sls_sum_id="A",
                               sales_week=pd.date_range("2025-12-01", periods=6, freq="7D"),
                               eligible_min_sale_st_date=pd.Timestamp("2025-12-14"),
                               sls_qty=12, adjst_val=1000, is_adjusted=True))

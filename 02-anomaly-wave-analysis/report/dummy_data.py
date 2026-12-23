@@ -9,7 +9,7 @@ import pandas as pd
 
 from report_logic import BAND_LABELS, BU_ORDER, PEAK_NEAR_WEEKS, SEASONS, prepare
 
-BU_CODES = {"JP": "01", "CN": "03", "US": "04", "KR": "05", "EU": "07", "TW": "10"}
+BU_CODES = {"UQJP": "01", "FRCN": "03", "UQUS": "04", "FRLK": "05", "UQEU": "07", "UQTW": "10"}
 DEPTS = ["11: WOMEN'S TOPS", "12: WOMEN'S BOTTOMS", "21: MEN'S TOPS", "22: MEN'S BOTTOMS",
          "31: KIDS", "41: ACCESSORIES"]
 SEASON_START = {"26Sp": "2025-11-03", "26Su": "2025-12-01"}
