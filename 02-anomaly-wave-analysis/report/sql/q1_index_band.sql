@@ -1,10 +1,10 @@
 -- 指数区分は中間テーブルで統一。欠損時は誤った区分や方向を表示せず再確認する。
--- 図1a〜1f: 事業 × シーズン × 週 × adjst_val区分の販売集約数（0件のセルも出力）
+-- 図1a〜1i: 事業 × シーズン × 週 × adjst_val区分の販売集約数（0件のセルも出力）
 -- adjusted_count: 判定区分が「意思入れあり」の集約数（図1d用）
 -- *_sls_qty_sum: 補正後計画数量(sls_qty)の合計。数量ベースの割合（図1b/1e）用。
 WITH base AS (
   SELECT
-    bu_cd, bu_name, yrssn, sales_week, sls_sum_id, is_adjusted, sls_qty,
+    bu_cd, bu_name, yrssn, sales_week, sls_sum_id, is_adjusted, sls_qty, adjst_val,
     IFNULL(index_band, ERROR('adjst_val が欠損しています。対象週を確認してください')) AS index_band
   FROM `{table}`
 ),
@@ -40,6 +40,11 @@ SELECT
   COUNT(DISTINCT IF(x.is_adjusted, x.sls_sum_id, NULL)) AS adjusted_count,
   IFNULL(SUM(x.sls_qty), 0) AS sls_qty_sum,
   IFNULL(SUM(IF(x.is_adjusted, x.sls_qty, 0)), 0) AS adjusted_plan_qty_sum,
+  -- 図1h・1iの分子。区分代表値を使わず、元の指数から計算する。
+  COALESCE(SUM(x.adjst_val), 0) AS index_sum,
+  COALESCE(SUM(IF(x.is_adjusted, x.adjst_val, 0)), 0) AS adjusted_index_sum,
+  COALESCE(SUM(x.sls_qty * x.adjst_val), 0) AS qty_index_sum,
+  COALESCE(SUM(IF(x.is_adjusted, x.sls_qty * x.adjst_val, 0)), 0) AS adjusted_qty_index_sum,
   g.total_sls_sum_cnt,
   g.total_adjusted_count,
   g.total_plan_qty_sum,

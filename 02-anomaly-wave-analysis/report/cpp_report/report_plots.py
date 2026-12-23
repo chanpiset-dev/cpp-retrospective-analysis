@@ -501,3 +501,58 @@ def page_dept_weekly(dept_reason, min_sls_sum=MIN_N, business=None):
         ax.set_title(ssn, fontsize=10, loc="left")
     _finish(fig)
     return fig
+
+
+def page_weekly_trend(weekly, metric):
+    """図1g〜1i。全対象とその週の意思入れありを同じ軸で比較する。"""
+    import matplotlib.dates as mdates
+    from matplotlib.ticker import StrMethodFormatter
+    title, cols, note = {
+        "qty": ("図1g　週別の計画数量合計", ("sls_qty_sum", "adjusted_plan_qty_sum"),
+                "補正後の計画数量を合計。大きな丸は各系列の最大週（同値はすべて表示）。見出しは最初の最大週と数量。"),
+        "weighted": ("図1h　意思入れ指数の計画数量加重平均", ("weighted", "adjusted_weighted"),
+                     "Σ（指数 × 補正後計画数量）÷ Σ 補正後計画数量。数量の大きい集約ほど影響が大きい。数量合計が0の週は空白。"),
+        "mean": ("図1i　意思入れ指数の単純平均", ("mean", "adjusted_mean"),
+                 "指数の合計 ÷ 集約数。全対象では計画数量ゼロの集約も1件と数える。該当集約がない週は空白。"),
+    }[metric]
+    rows = rl.bu_list(weekly)
+    colors = ("#17639a", "#c84a12")
+    extra = "2系列は足し合わせない。" if metric == "qty" else "灰線は指数1。極端な指数も含む。平均値は数量の補正倍率を示すものではない。"
+    fig, axes = _grid(rows, title, note + "　縦軸はパネル別。" + extra, figsize=(16.54, 2.35 * len(rows) + 2))
+    fig.text(.60, .967, "実線　全対象", color=colors[0], weight="bold")
+    fig.text(.70, .967, "破線　うち、その週の意思入れあり", color=colors[1], weight="bold")
+    for j, season in enumerate(rl.SEASONS):
+        part = weekly[weekly.yrssn == season]
+        weeks = pd.date_range(part.sales_week.min(), part.sales_week.max(), freq="7D") if len(part) else []
+        for i, bu in enumerate(rows):
+            ax = axes[i, j]
+            g = part[part.bu_name == bu].set_index("sales_week")
+            if g.empty:
+                ax.set_axis_off()
+                continue
+            g = g.reindex(weeks)
+            caption = [bu, season]
+            if metric != "qty":
+                ax.axhline(1, color="#85909d", lw=.9)
+            for col, color, style, label in zip(cols, colors, ["-", "--"], ["全体", "あり"]):
+                y = g[col]
+                ax.plot(weeks, y, style, marker=".", ms=4, color=color, lw=1.6)
+                if metric == "qty" and y.max() > 0:
+                    peaks = y[y == y.max()]
+                    ax.scatter(peaks.index, peaks, color=color, s=36, edgecolors="white", zorder=4)
+                    caption.append(f"{label} {peaks.index[0]:%m/%d}  {y.max():,.0f}")
+            if metric == "qty":
+                ax.set_ylim(bottom=0)
+            elif g[list(cols)].max().max() > 5 and g[list(cols)].min().min() >= 0:
+                ax.set_yscale("symlog", linthresh=1)
+                ax.set_ylim(bottom=0)
+                caption.append("指数1超は対数目盛")
+            ax.set_title("    ".join(caption), loc="left", fontsize=10)
+            ax.set_xticks(weeks[::max(1, (len(weeks)+11)//12)])
+            ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
+            ax.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}" if metric == "qty" else "{x:,.4g}"))
+            ax.tick_params(labelsize=8)
+            ax.grid(axis="y", alpha=.2)
+            ax.spines[["top", "right"]].set_visible(False)
+    _finish(fig)
+    return fig

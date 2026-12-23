@@ -119,6 +119,13 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
             cqt = cq.groupby(key + ["sales_week"]).sls_qty.sum().rename("total_adjusted_plan_qty_sum")
             full = full.merge(cqs.reset_index(), on=key + ["sales_week", cat], how="left").merge(cqt.reset_index(), on=key + ["sales_week"], how="left")
             qcols = ["sls_qty_sum", "adjusted_plan_qty_sum", "total_adjusted_plan_qty_sum"]
+            moments = w.assign(index_sum=w.adjst_val, qty_index_sum=w.adjst_val * w.sls_qty)
+            for col in ["index_sum", "qty_index_sum"]:
+                moments["adjusted_" + col] = moments[col].where(w.is_adjusted, 0)
+            keys = key + ["sales_week", cat]
+            cols = ["index_sum", "qty_index_sum", "adjusted_index_sum", "adjusted_qty_index_sum"]
+            full = full.merge(moments.groupby(keys, as_index=False)[cols].sum(), on=keys, how="left")
+            qcols += cols
             full[qcols] = full[qcols].fillna(0)
         if with_adjusted:
             cand = w[w.reason == "意思入れあり"]

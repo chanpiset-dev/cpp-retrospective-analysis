@@ -21,7 +21,8 @@ PEAK_NEAR_WEEKS = 2
 QUERIES = {
     "distribution": ("q0_index_distribution.sql", dist.COLUMNS),
     "index_band": ("q1_index_band.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "index_band", "sls_sum_cnt", "adjusted_count", "total_sls_sum_cnt", "total_adjusted_count",
-                                                     "sls_qty_sum", "adjusted_plan_qty_sum", "total_plan_qty_sum", "total_adjusted_plan_qty_sum"]),
+                                                     "sls_qty_sum", "adjusted_plan_qty_sum", "total_plan_qty_sum", "total_adjusted_plan_qty_sum",
+                                                     "index_sum", "adjusted_index_sum", "qty_index_sum", "adjusted_qty_index_sum"]),
     "reason": ("q2_reason.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "reason", "sls_sum_cnt", "total_sls_sum_cnt"]),
     "direction": ("q3_candidate_direction.sql", ["bu_cd", "bu_name", "yrssn", "index_direction", "adjst_band", "adjusted_week_count", "adjusted_count", "adjst_p50"]),
     "peak_offset": ("q4_peak_offset.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_peak", "adjusted_up_cnt", "adjusted_down_cnt", "adjusted_week_count", "unadjusted_week_count", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "zero_week_cnt", "plan_week_count"]),
@@ -190,3 +191,15 @@ def dept_week_rates(dept_reason, by=("yrssn", "dept_cd_name", "sales_week")):
     g = dept_reason.groupby(list(by), as_index=False)[["sls_sum_cnt", "adjusted_count"]].sum()
     g["adjustment_rate"] = g.adjusted_count / g.sls_sum_cnt
     return g
+
+
+def weekly_trends(bands):
+    """区分別の加算可能な列だけを合算。週合計列は各区分に反復されるので使わない。"""
+    cols = ["sls_qty_sum", "adjusted_plan_qty_sum", "sls_sum_cnt", "adjusted_count",
+            "index_sum", "adjusted_index_sum", "qty_index_sum", "adjusted_qty_index_sum"]
+    w = bands.groupby(["bu_name", "yrssn", "sales_week"], as_index=False)[cols].sum()
+    for prefix, qty, count in [("", "sls_qty_sum", "sls_sum_cnt"),
+                               ("adjusted_", "adjusted_plan_qty_sum", "adjusted_count")]:
+        w[prefix + "weighted"] = w[prefix + "qty_index_sum"] / w[qty].where(w[qty] > 0)
+        w[prefix + "mean"] = w[prefix + "index_sum"] / w[count].where(w[count] > 0)
+    return w

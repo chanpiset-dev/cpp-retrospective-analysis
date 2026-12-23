@@ -55,6 +55,50 @@ class PeakTest(unittest.TestCase):
 
 
 class LogicTest(unittest.TestCase):
+    def test_weekly_trends_from_raw(self):
+        raw = dd.make_weekly(8, 1)
+        bands = dd.make_frames(n_per_group=8, seed=1)["index_band"]
+        keys = ["bu_name", "yrssn", "sales_week"]
+        trends = rl.weekly_trends(bands).set_index(keys)
+        for prefix, qty, subset in [("", "sls_qty_sum", raw),
+                                    ("adjusted_", "adjusted_plan_qty_sum", raw[raw.is_adjusted])]:
+            group = subset.assign(product=subset.sls_qty * subset.adjst_val).groupby(keys)
+            q = group.sls_qty.sum()
+            for col, expected in [(qty, q.reindex(trends.index, fill_value=0)),
+                                  (prefix + "mean", group.adjst_val.mean()),
+                                  (prefix + "weighted", group["product"].sum() / q.where(q > 0))]:
+                pd.testing.assert_series_equal(trends[col], expected.reindex(trends.index),
+                                               check_names=False, check_dtype=False)
+
+    def test_extreme_index_plot(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        weekly = pd.DataFrame(dict(bu_name=["UQJP"]*2, yrssn="26Sp",
+                                   sales_week=pd.date_range("2025-11-03", periods=2, freq="7D"),
+                                   weighted=[1, 2300], adjusted_weighted=[.8, 3000]))
+        fig = plots.page_weekly_trend(weekly, "weighted")
+        try:
+            fig.canvas.draw()
+            self.assertEqual(fig.axes[0].get_yscale(), "symlog")
+            self.assertGreaterEqual(fig.axes[0].get_ylim()[1], 3000)
+        finally:
+            plt.close(fig)
+
+    def test_weekly_trends_zero_and_extreme(self):
+        b = pd.DataFrame(dict(bu_name=["UQJP"]*2, yrssn="26Sp", sales_week=[1,2],
+                              sls_qty_sum=[100,0], sls_sum_cnt=[2,1], index_sum=[1001,1],
+                              qty_index_sum=[1099,0], adjusted_count=[1,0],
+                              adjusted_plan_qty_sum=[1,0], adjusted_index_sum=[1000,0],
+                              adjusted_qty_index_sum=[1000,0]))
+        w = rl.weekly_trends(b)
+        self.assertEqual(w.loc[0, "weighted"], 10.99)
+        self.assertEqual(w.loc[0, "mean"], 500.5)
+        self.assertEqual(w.loc[0, "adjusted_weighted"], 1000)
+        self.assertTrue(w.loc[1, ["weighted", "adjusted_weighted", "adjusted_mean"]].isna().all())
+        self.assertEqual(w.loc[1, "mean"], 1)
+
+
     @classmethod
     def setUpClass(cls):
         cls.frames = dd.make_frames(top_n=3, n_per_group=12)
