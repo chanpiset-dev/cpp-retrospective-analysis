@@ -19,18 +19,22 @@ PEAK_NEAR_WEEKS = 2
 
 # 名前 -> (SQLファイル, 必須列)
 QUERIES = {
+    "periods": ("q11_periods.sql", ["bu_cd", "bu_name", "yrssn", "period_id", "items", "adjusted_items",
+        "weeks", "adjusted", "up_n", "down_n", "high_n", "extreme_n", "median_idx", "promo_n", "eligible_n", "eligible_adjusted"]),
     "distribution": ("q0_index_distribution.sql", dist.COLUMNS),
     "index_band": ("q1_index_band.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "index_band", "sls_sum_cnt", "adjusted_count", "total_sls_sum_cnt", "total_adjusted_count",
                                                      "sls_qty_sum", "adjusted_plan_qty_sum", "total_plan_qty_sum", "total_adjusted_plan_qty_sum",
                                                      "index_sum", "adjusted_index_sum", "qty_index_sum", "adjusted_qty_index_sum", "adjusted_median"]),
     "cohort": ("q10_adjusted_cohort.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "weeks_from_start",
                 "cohort_count", "adjusted_count", "cohort_plan_qty_sum", "cohort_mean", "cohort_weighted", "cohort_median"]),
-    "launch": ("q9_launch_week.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_start", "sls_sum_cnt",
+    "launch": ("q9_launch_week.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_start", "sls_sum_cnt", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "zero_week_cnt",
                 "adjusted_count", "up_count", "down_count", "adjusted_plan_qty_sum",
                 "adjusted_mean", "adjusted_weighted", "adjusted_median"]),
     "reason": ("q2_reason.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "reason", "sls_sum_cnt", "total_sls_sum_cnt"]),
     "direction": ("q3_candidate_direction.sql", ["bu_cd", "bu_name", "yrssn", "index_direction", "adjst_band", "adjusted_week_count", "adjusted_count", "adjst_p50"]),
-    "peak_offset": ("q4_peak_offset.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_peak", "adjusted_up_cnt", "adjusted_down_cnt", "adjusted_week_count", "unadjusted_week_count", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "zero_week_cnt", "plan_week_count"]),
+    "peak_offset": ("q4_peak_offset.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_peak",
+        "cohort_count", "cohort_plan_qty_sum", "cohort_mean", "cohort_weighted", "cohort_median",
+        "adjusted_plan_qty_sum", "adjusted_mean", "adjusted_weighted", "adjusted_median", "adjusted_up_cnt", "adjusted_down_cnt", "adjusted_week_count", "unadjusted_week_count", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "zero_week_cnt", "plan_week_count"]),
     "summary": ("q5_summary.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_cnt", "adjusted_count", "adjusted_near_peak_sls_sum_cnt", "up_sls_sum_cnt", "down_sls_sum_cnt", "both_sls_sum_cnt", "multi_peak_sls_sum_cnt", "adjusted_week_count", "plan_week_count", "total_plan_qty", "adjusted_plan_qty", "median_adjusted_deviation"]),
     "dept_reason": ("q6_dept_reason.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sales_week", "sls_sum_cnt", "adjusted_count", "zero_sls_sum_cnt", "promo_sls_sum_cnt", "flat_sls_sum_cnt", "normal_sls_sum_cnt"]),
     "weeks_dist": ("q8_candidate_weeks_dist.sql", ["bu_cd", "bu_name", "yrssn", "adjusted_week_count", "adjusted_count"]),
@@ -178,6 +182,27 @@ def check_frames(frames):
         expected = s.groupby(keys).adjusted_plan_qty.sum()
         checks[label + "と表Fのあり集約の全期間数量"] = bool(
             qty.index.equals(expected.index) and np.allclose(qty, expected))
+    periods = frames["periods"]
+    checks["期間比較：方向・件数・補足分母"] = bool((
+        (periods.up_n + periods.down_n == periods.adjusted)
+        & (periods.adjusted <= periods.weeks) & (periods.adjusted_items <= periods["items"])
+        & (periods.extreme_n <= periods.high_n) & (periods.high_n <= periods.up_n)
+        & (periods.eligible_adjusted == periods.adjusted) & (periods.eligible_adjusted <= periods.eligible_n)
+    ).all())
+    checks["販売開始：判定区分の合計"] = bool(launch[["promo_week_cnt","normal_week_cnt","flat_week_cnt",
+        "zero_week_cnt","adjusted_count"]].sum(axis=1).eq(launch.sls_sum_cnt).all())
+    for i, part in enumerate([launch, launch[launch.weeks_from_start.between(0,3)],
+                              p[p.weeks_from_peak.abs() <= PEAK_NEAR_WEEKS]]):
+        cols = ["sls_sum_cnt","adjusted_count","up_count","down_count"] if i < 2 else [
+            "plan_week_count","adjusted_week_count","adjusted_up_cnt","adjusted_down_cnt"]
+        ref = part.groupby(keys)[cols].sum()
+        data = periods[periods.period_id == i]
+        got = data[data.bu_name != TOTAL].set_index(keys).sort_index()[["weeks","adjusted","up_n","down_n"]]
+        total = data[data.bu_name == TOTAL].set_index("yrssn").sort_index()[got.columns]
+        sums = got.groupby(level="yrssn").sum()
+        checks[f"期間比較 {i}：事業別と全事業の件数"] = bool(
+            ref.index.equals(got.index) and np.array_equal(ref.values, got.values)
+            and sums.index.equals(total.index) and np.array_equal(sums.values, total.values))
     return checks
 
 

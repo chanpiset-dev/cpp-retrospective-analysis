@@ -127,10 +127,14 @@ def launch_weeks(w):
     keys = ["bu_cd", "bu_name", "yrssn", "weeks_from_start"]
     out = w.assign(weeks_from_start=(w.sales_week - start).dt.days // 7,
                    value=a, qty=q, product=a*q, up=a.ge(1.1), down=a.le(.9)).groupby(
-        keys, as_index=False).agg(sls_sum_cnt=("sls_sum_id", "nunique"), adjusted_count=("is_adjusted", "sum"),
+        keys, as_index=False).agg(sls_sum_cnt=("sls_sum_id", "size"), adjusted_count=("is_adjusted", "sum"),
             up_count=("up", "sum"), down_count=("down", "sum"), adjusted_plan_qty_sum=("qty", "sum"),
             adjusted_mean=("value", "mean"), adjusted_median=("value", "median"), product=("product", "sum"))
     out["adjusted_weighted"] = out.pop("product") / out.adjusted_plan_qty_sum.where(out.adjusted_plan_qty_sum > 0)
+    if "reason" in w:
+        reasons = w.assign(weeks_from_start=(w.sales_week - start).dt.days // 7).groupby(keys+["reason"]).size().unstack(fill_value=0)
+        for col, label in zip(["promo", "normal", "flat", "zero"], ["限定・売変", "通常範囲", "同値3週以上連続", "計画数量ゼロ"]):
+            out[col+"_week_cnt"] = reasons.reindex(columns=[label], fill_value=0)[label].to_numpy()
     return out
 
 
@@ -243,6 +247,46 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
                "is_adjusted", "is_peak_week", "is_near_peak"]], on=["bu_cd", "yrssn", "sls_sum_id"])
     from .index_distribution import synthetic_distribution
     frames["cohort"] = cohort_weeks(w)
+    frames["periods"] = period_counts(w)
+    frames["peak_offset"] = frames["peak_offset"].merge(peak_statistics(w), on=key+["weeks_from_peak"], validate="1:1")
     frames["launch"] = launch_weeks(w)
     frames["distribution"] = synthetic_distribution(w)
     return {k: prepare(k, v) for k, v in frames.items()}
+
+
+def period_counts(w):
+    start = pd.to_datetime(w.eligible_min_sale_st_date).dt.to_period("W-SUN").dt.start_time
+    offset = (w.sales_week - start).dt.days // 7
+    rows = []
+    for period_id, part in enumerate([w, w[offset.between(0, 3)], w[w.weeks_from_peak.abs() <= 2]]):
+        part = part.assign(item=list(zip(part.bu_cd, part.sls_sum_id)))
+        both = pd.concat([part, part.assign(bu_cd="99", bu_name="全事業")])
+        for (code, name, season), g in both.groupby(["bu_cd", "bu_name", "yrssn"]):
+            a = g[g.is_adjusted]
+            x = a.adjst_val
+            promo = g.prom_perd.gt(0) | g.mkdn_rtio.gt(0)
+            eligible = ~promo & g.sls_qty.ne(0)
+            rows.append(dict(bu_cd=code, bu_name=name, yrssn=season, period_id=period_id,
+                items=g.item.nunique(), adjusted_items=a.item.nunique(), weeks=len(g), adjusted=len(a),
+                up_n=x.ge(1.1).sum(), down_n=x.le(.9).sum(), high_n=x.ge(5).sum(), extreme_n=x.ge(100).sum(),
+                median_idx=x.median(), promo_n=promo.sum(), eligible_n=eligible.sum(),
+                eligible_adjusted=(eligible & g.is_adjusted).sum()))
+    return pd.DataFrame(rows)
+
+
+def peak_statistics(w):
+    keys = ["bu_cd", "bu_name", "yrssn"]
+    member = w.groupby(keys + ["sls_sum_id"]).is_adjusted.transform("any")
+    keys.append("weeks_from_peak")
+    stats = []
+    for prefix, mask in [("adjusted", w.is_adjusted), ("cohort", member)]:
+        a = w.adjst_val.where(mask)
+        q = w.sls_qty.where(mask)
+        g = w.assign(value=a, qty=q, product=a*q, member=mask).groupby(keys)
+        f = g.agg(mean=("value","mean"), median=("value","median"))
+        f["plan_qty_sum"] = g.qty.sum(min_count=1 if prefix == "cohort" else 0)
+        f["weighted"] = g["product"].sum() / f.plan_qty_sum.replace(0, np.nan)
+        if prefix == "cohort":
+            f["count"] = g.member.sum()
+        stats.append(f.add_prefix(prefix + "_"))
+    return pd.concat(stats, axis=1).reset_index()

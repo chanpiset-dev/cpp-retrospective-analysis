@@ -213,7 +213,7 @@ def page_adjusted_direction(direction):
     """意思入れあり週のadjst_val区分別の件数。行=事業(+全事業)、列=シーズン。"""
     bands = rl.ADJST_BANDS
     rows = _rows(direction)
-    fig, axes = _grid(rows, "図3 意思入れあり週の方向・大きさ（事業×シーズン別）",
+    fig, axes = _grid(rows, "図3b 意思入れあり週の方向・大きさ（事業×シーズン別）",
                       "棒は意思入れあり週数（集約×週）。棒上の数字はその区分のadjst_valの中央値。"
                       "全事業は事業別の中央値を合算せず、全事業の意思入れあり週から直接求めた中央値。")
     for i, bu in enumerate(rows):
@@ -370,75 +370,69 @@ def _offset_data(peak_offset, bu, ssn, xs):
     return sub.groupby("weeks_from_peak")[cols].sum().reindex(xs).fillna(0)
 
 
-def page_peak_offset(peak_offset, span=8):
-    """最も近いピーク週からの距離別の意思入れ率。分母は全対象集約×週。±2週が近傍。"""
-    rows = _rows(peak_offset)
-    fig, axes = _grid(rows, "図4a ピーク周辺の意思入れ率（事業×シーズン別）",
-                  "距離別の意思入れ率＝意思入れありの件数÷同じ距離の全対象集約×週。"
-                  "計画数量ゼロの週も分母に含む。"
-                  f"横軸＝最寄りのピークとの差（週、負＝前）。")
-    xs = np.arange(-span, span + 1)
-    for i, bu in enumerate(rows):
-        for j, ssn in enumerate(rl.SEASONS):
-            ax = axes[i][j]
-            g = _offset_data(peak_offset, bu, ssn, xs)
-            if g is None:
-                _empty(ax)
-                continue
-            den = g.plan_week_count.replace(0, np.nan)
-            up, down = (g.adjusted_up_cnt / den).fillna(0), (g.adjusted_down_cnt / den).fillna(0)
-            ax.axvspan(-rl.PEAK_NEAR_WEEKS - .5, rl.PEAK_NEAR_WEEKS + .5, color="#e6e9ee", zorder=0)
-            ax.bar(xs, up, color=UP_COLOR, label="上方")
-            ax.bar(xs, down, bottom=up, color=DOWN_COLOR, label="下方")
-            for x, r in zip(xs, up + down):
-                if r > 0:
-                    ax.text(x, r, f"{r * 100:.0f}", ha="center", va="bottom", fontsize=5)
-            near = g.loc[-rl.PEAK_NEAR_WEEKS:rl.PEAK_NEAR_WEEKS]
-            nd = near.plan_week_count.sum()
-            rate_label = f"{near.adjusted_week_count.sum() / nd:.0%}" if nd else "算出不可"
-            ax.set_xticks(xs)
-            ax.set_ylim(0, max(0.05, float((up + down).max()) * 1.5))
-            ax.yaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
-            ax.tick_params(labelsize=6)
-            ax.set_title(f"{bu} × {ssn}（近傍の意思入れ率 {rate_label}、分母 {int(nd):,} 集約×週）", fontsize=8, loc="left")
-            _inside_key(ax, [Patch(color=UP_COLOR, label="上方（1.1以上）"),
-                             Patch(color=DOWN_COLOR, label="下方（0.9以下）"), _peak_key()])
-    _finish(fig)
-    return fig
-
-
 REASON_COLORS = {"限定・売変": "#8a6bbf", "通常範囲": "#b8c4d6", "同値3週以上連続": "#e0c46c", "意思入れあり": "#e8743b", "計画数量ゼロ": "#999999"}
 REASON_COLS = {"限定・売変": "promo_week_cnt", "通常範囲": "normal_week_cnt", "同値3週以上連続": "flat_week_cnt",
                "意思入れあり": "adjusted_week_count", "計画数量ゼロ": "zero_week_cnt"}
 
 
+def page_launch_rates(launch, span=8, reasons=False):
+    data = launch.rename(columns={"weeks_from_start":"weeks_from_peak", "sls_sum_cnt":"plan_week_count",
+        "adjusted_count":"adjusted_week_count", "up_count":"adjusted_up_cnt", "down_count":"adjusted_down_cnt"})
+    return _relative_bars(data, span, True, reasons)
+
+
+def page_peak_offset(peak_offset, span=8):
+    return _relative_bars(peak_offset, span, False, False)
+
+
 def page_peak_offset_reason(peak_offset, span=8):
-    """図4b: ピークからの距離別の判定区分の内訳（全週が分母、%の積み上げ）。"""
-    rows = _rows(peak_offset)
-    fig, axes = _grid(rows, "図4b ピーク周辺の判定区分の内訳（事業×シーズン別）",
-                      "棒は各距離の判定区分の構成比。分母は図4aと同じ距離別の全対象集約×週。横軸は最寄りのピークとの差（週、負はピーク前）。")
-    xs = np.arange(-span, span + 1)
-    for i, bu in enumerate(rows):
-        for j, ssn in enumerate(rl.SEASONS):
-            ax = axes[i][j]
-            g = _offset_data(peak_offset, bu, ssn, xs)
-            if g is None:
-                _empty(ax)
-                continue
-            tot = g.plan_week_count.replace(0, np.nan)
-            ax.axvspan(-rl.PEAK_NEAR_WEEKS - .5, rl.PEAK_NEAR_WEEKS + .5, color="#e6e9ee", zorder=0)
-            bottom = np.zeros(len(xs))
-            for name, col in REASON_COLS.items():
-                v = (g[col] / tot).fillna(0).to_numpy()
-                ax.bar(xs, v, bottom=bottom, color=REASON_COLORS[name], label=name)
-                bottom += v
-            ax.set_xticks(xs)
-            ax.set_ylim(0, 1.26)
-            ax.set_yticks(np.linspace(0, 1, 5))
-            ax.yaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
-            ax.tick_params(labelsize=6)
-            ax.set_title(f"{bu} × {ssn}", fontsize=8, loc="left")
-            _inside_key(ax, [Patch(color=REASON_COLORS[k], label=k) for k in REASON_COLS] + [_peak_key()])
+    return _relative_bars(peak_offset, span, False, True)
+
+
+def _relative_bars(data, span, launch, reasons):
+    rows = _rows(data)
+    anchor = "販売開始週" if launch else "最寄りの計画ピーク週"
+    label = "初期4週" if launch else "ピーク±2週"
+    lo, hi = (0, 3) if launch else (-2, 2)
+    code = ("1m" if reasons else "1i") if launch else ("4b" if reasons else "4a")
+    title = "判定区分の構成比" if reasons else "意思入れ率と方向"
+    fig, axes = _grid(rows, f"図{code}　{anchor}を0とした{title}",
+        f"負は基準週より前。n＝各週の対象集約×週数（数量ゼロを含む）。— は観測なし。灰色の帯＝{label}。"
+        "パネルの率は帯内の意思入れあり件数÷帯内の n 合計。", figsize=(18,3.1*len(rows)+2))
+    xs = np.arange(-span, span+1) if span is not None else np.arange(
+        int(data.weeks_from_peak.min()), int(data.weeks_from_peak.max())+1)
+    for (i,j), ax in np.ndenumerate(axes):
+        bu, ssn = rows[i], rl.SEASONS[j]
+        g = _offset_data(data, bu, ssn, xs)
+        if g is None:
+            _empty(ax)
+            continue
+        n = g.plan_week_count.replace(0, np.nan)
+        ax.axvspan(lo-.5, hi+.5, color="#e6e9ee", zorder=0)
+        colors = REASON_COLORS if reasons else {"上方（1.1以上）":UP_COLOR,"下方（0.9以下）":DOWN_COLOR}
+        cols = REASON_COLS if reasons else dict(zip(colors, ["adjusted_up_cnt","adjusted_down_cnt"]))
+        bottom = np.zeros(len(xs))
+        for name,col in cols.items():
+            v = (g[col]/n).fillna(0).to_numpy()
+            ax.bar(xs, v, bottom=bottom, color=colors[name])
+            bottom += v
+        for x in xs:
+            if pd.notna(n[x]) and not reasons:
+                ax.text(x, bottom[x]+.012, f"{bottom[x]:.0%}", ha="center", fontsize=6 if len(xs)<25 else 4.5)
+        near = g.loc[lo:hi]
+        den = near.plan_week_count.sum()
+        rate = f"{near.adjusted_week_count.sum()/den:.1%}" if den else "—"
+        ax.set_title(f"{bu} × {ssn}　{label}の意思入れ率 {rate}（n={den:,.0f}）",loc="left",fontsize=10)
+        ax.set_xticks(xs if len(xs)<25 else xs[xs%2==0])
+        ax.set_xlim(xs[0]-.6,xs[-1]+.6)
+        ax.set_ylim(0,1.27)
+        ax.set_yticks(np.linspace(0,1,5))
+        ax.yaxis.set_major_formatter(lambda v,_: f"{v:.0%}")
+        ax.tick_params(labelsize=8)
+        ax.set_axisbelow(True)
+        ax.grid(axis="y",alpha=.2)
+        _count_row(ax,xs,n,"n")
+        _inside_key(ax,[Patch(color=c,label=k) for k,c in colors.items()]+[Patch(color="#e6e9ee",label=label)])
     _finish(fig)
     return fig
 
@@ -604,11 +598,14 @@ def _count_row(ax, x, values, label, row=0):
                 ha="center", va="top", fontsize=6 if len(x) <= 34 else 5, color=MUTED)
 
 
-def page_weekly_trend(weekly, *, adjusted_only=False, relative=False, cohort=False):
+def page_weekly_trend(weekly, *, adjusted_only=False, relative=False, cohort=False, peak=False, span=8):
     """同じ週・同じ対象の計画数量と指数を左右の軸で表示する。"""
     import matplotlib.dates as mdates
     from matplotlib.ticker import StrMethodFormatter, MaxNLocator
 
+    if peak:
+        relative = True
+        weekly = weekly.rename(columns={"weeks_from_peak":"weeks_from_start","adjusted_week_count":"adjusted_count"})
     if cohort:
         key = "weeks_from_start" if relative else "sales_week"
         weekly = weekly.dropna(subset=[key]).copy()
@@ -637,13 +634,18 @@ def page_weekly_trend(weekly, *, adjusted_only=False, relative=False, cohort=Fal
                 "加重平均の重みは補正後計画数量。分母ゼロは空白。")
         if relative:
             note += "0は販売開始週。評価期間の端ではNが変わる。"
+    if peak:
+        scope = "図4d　期間中に意思入れありの集約（全週）" if cohort else "図4c　当週の意思入れありのみ"
+        note = note.replace("販売開始週","最寄りの計画ピーク週").replace("開始前","ピーク前").replace("集約数","集約×週数")
+    if relative:
+        note += " 灰色帯＝" + ("ピーク±2週。" if peak else "初期4週。")
     fig, axes = _grid(rows, scope + "　｜　週別の計画数量と意思入れ指数", note,
                       figsize=(18, (3.25 if adjusted_only else 2.8) * len(rows) + 2))
     key = "weeks_from_start" if relative else "sales_week"
     for j, season in enumerate(rl.SEASONS):
         part = weekly[weekly.yrssn == season]
         if relative:
-            weeks = np.arange(weekly[key].min(), weekly[key].max()+1)
+            weeks = np.arange(-span,span+1) if span is not None else np.arange(weekly[key].min(), weekly[key].max()+1)
         else:
             weeks = pd.date_range(part.sales_week.min(), part.sales_week.max(), freq="7D") if len(part) else []
         for i, bu in enumerate(rows):
@@ -685,6 +687,7 @@ def page_weekly_trend(weekly, *, adjusted_only=False, relative=False, cohort=Fal
                     _count_row(ax, weeks, g.cohort_count, "N")
                 _count_row(ax, weeks, g.adjusted_count, "n", row=int(cohort))
             if relative:
+                ax.axvspan(*((-2.5,2.5) if peak else (-.5,3.5)), color="#e6e9ee", zorder=0)
                 ax.axvline(0, color="#586576", lw=.8)
                 ax.set_xlim(weeks[0]-.6, weeks[-1]+.6)
             high = max(1, g[plotted].max().max())
@@ -713,7 +716,7 @@ def page_weekly_trend(weekly, *, adjusted_only=False, relative=False, cohort=Fal
                          fontsize=7.5, frameon=False, columnspacing=1.05, borderaxespad=.3)
             ax.set_title("    ".join(caption), loc="left", fontsize=10)
             if relative:
-                ax.set_xticks(weeks[weeks % 2 == 0])
+                ax.set_xticks(weeks if len(weeks)<25 else weeks[weeks % 2 == 0])
             else:
                 ax.set_xticks(weeks[::max(1, (len(weeks)+11)//12)])
                 ax.xaxis.set_major_formatter(mdates.DateFormatter("%m/%d"))
@@ -725,38 +728,55 @@ def page_weekly_trend(weekly, *, adjusted_only=False, relative=False, cohort=Fal
     return fig
 
 
-def page_launch_rates(launch):
-    """販売開始週にそろえた意思入れ率。分母は観測できた集約に限る。"""
-    from matplotlib.ticker import PercentFormatter
-    rows = rl.bu_list(launch)
-    fig, axes = _grid(rows, "図1i　販売開始から何週目に意思入れが多いか",
-        "条件を満たす単品の最早販売開始日を含む月曜始まりの週が0。負は販売開始前。棒の高さ＝意思入れあり集約数 ÷ n。n はその相対週に観測された全集約数（数量ゼロを含む）。端の週は分母に注意。",
-        figsize=(18, 3.1 * len(rows) + 2))
-    weeks = np.arange(launch.weeks_from_start.min(), launch.weeks_from_start.max()+1)
-    for (i, j), ax in np.ndenumerate(axes):
-        bu, season = rows[i], rl.SEASONS[j]
-        g = launch[(launch.bu_name == bu) & (launch.yrssn == season)]
-        if g.empty:
-            _empty(ax)
-            continue
-        g = g.set_index("weeks_from_start").reindex(weeks)
-        den = g.sls_sum_cnt
-        up, down = g.up_count / den, g.down_count / den
-        ax.axvspan(-.5, 3.5, color="#e6e9ee", zorder=0)
-        ax.bar(weeks, up, color=UP_COLOR, label="上方（1.1以上）")
-        ax.bar(weeks, down, bottom=up, color=DOWN_COLOR, label="下方（0.9以下）")
-        _inside_key(ax, [Patch(color=UP_COLOR, label="上方（1.1以上）"),
-                         Patch(color=DOWN_COLOR, label="下方（0.9以下）"),
-                         Patch(color="#e6e9ee", label="初期4週（0〜3）")])
-        ax.set_title(f"{bu}    {season}", loc="left", fontsize=10)
-        ax.set_xlim(weeks[0]-.6, weeks[-1]+.6)
-        ax.set_xticks(weeks[weeks % 2 == 0])
-        ax.set_ylim(0, 1.23)
-        ax.set_yticks(np.linspace(0, 1, 5))
-        ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
-        ax.tick_params(labelsize=8)
-        ax.set_axisbelow(True)
-        ax.grid(axis="y", alpha=.2)
-        _count_row(ax, weeks, den, "n")
-    _finish(fig)
+def page_periods(periods):
+    """図3a。全期間の方向と、初期・ピーク周辺の比較を同じ行で読む。"""
+    rows = []
+    for season in rl.SEASONS:
+        for bu in [rl.TOTAL] + rl.bu_list(periods):
+            part = periods[(periods.bu_name == bu) & (periods.yrssn == season)]
+            if part.empty:
+                continue
+            for i,label in enumerate(["全期間","初期4週","ピーク±2週"]):
+                g = part[part.period_id == i]
+                rows.append((season,bu,label,None if g.empty else g.iloc[0]))
+    fig, ax = plt.subplots(figsize=(19, 3.6+.35*len(rows)))
+    fig.suptitle("図3a　全期間・立ち上がり・ピーク周辺の意思入れ",x=.025,ha="left",fontsize=16,fontweight="bold")
+    fig.text(.025,.944,"全期間は販売開始前を含む評価期間。初期は販売開始週から4週、ピークは最寄りの計画ピーク±2週。両期間は重複し得るため合算しない。— は算出不可。",fontsize=10)
+    ax.set_xlim(0,100)
+    ax.set_ylim(len(rows)-.5,-1.65)
+    ax.axis("off")
+    fig.subplots_adjust(left=.025,right=.975,top=.915,bottom=.115)
+    pos = [2,6,12,18,24,30,36,42,48,54,65,76,82,88,95]
+    headers = ["期","事業","対象期間","集約数","あり\n集約率","集約×週","あり件数","意思\n入れ率","補足率","限定・\n売変率","ありの方向構成（%）","上方件数","下方件数","指数\n中央値","5以上 / 100以上"]
+    ax.axhspan(-1.65,-.5,color="#173756")
+    for x,h in zip(pos,headers):
+        ax.text(x,-1.06,h,ha="center",va="center",fontsize=9,color="white")
+    def pct(a,b):
+        return f"{a/b:.1%}" if b else "—"
+    for j,(ssn,bu,label,g) in enumerate(rows):
+        if j%3==0:
+            ax.axhline(j-.5,color="#a8b9ca",lw=.7)
+        if bu==rl.TOTAL or j//3%2:
+            ax.axhspan(j-.5,j+.5,color="#dcecf3" if bu==rl.TOTAL else "#f2f6f9",lw=0)
+        vals = [ssn if not j%3 else "", bu if not j%3 else "", label]
+        if g is None:
+            vals += ["—"]*12
+        else:
+            n = g.adjusted
+            vals += [f"{g['items']:,}",pct(g.adjusted_items,g["items"]),f"{g.weeks:,}",f"{n:,}",
+                     pct(n,g.weeks),pct(g.eligible_adjusted,g.eligible_n),pct(g.promo_n,g.weeks),
+                     "" if n else "—", f"{g.up_n:,}",f"{g.down_n:,}",
+                     f"{g.median_idx:,.2f}" if pd.notna(g.median_idx) else "—",
+                     pct(g.high_n,n)+" / "+pct(g.extreme_n,n)]
+            if n:
+                ax.barh(j,14*g.up_n/n,left=58,height=.19,color=UP_COLOR)
+                ax.barh(j,14*g.down_n/n,left=58+14*g.up_n/n,height=.19,color=DOWN_COLOR)
+                ax.text(65,j-.26,f"{g.up_n/n:.1%}  /  {g.down_n/n:.1%}",ha="center",va="center",fontsize=7)
+        for x,v in zip(pos,vals):
+            ax.text(x,j,v,ha="center",va="center",fontsize=8.5,fontweight="bold" if x==36 else "normal")
+    ax.legend(handles=[Patch(color=UP_COLOR,label="上方（指数1.1以上）"),Patch(color=DOWN_COLOR,label="下方（指数0.9以下）")],
+              loc="upper center",bbox_to_anchor=(.65,0),ncol=2,frameon=False)
+    fig.text(.025,.062,"あり集約率＝期間内に1回以上ありの集約数÷集約数。意思入れ率＝あり件数÷集約×週。補足率は限定・売変または数量ゼロの行を分母・分子から除く。限定・売変率は判定順によらず元の販促条件で集計。",fontsize=9)
+    fig.text(.025,.042,"方向構成は上方／下方の順。方向・指数中央値・5以上／100以上は意思入れありの集約×週が対象。100以上は5以上に含む。指数から実際の数量増減は確定できない。",fontsize=9)
+    fig.text(.025,.014,PRIORITY_NOTE+" "+FOOTER_EXTRA,fontsize=7,color=MUTED)
     return fig

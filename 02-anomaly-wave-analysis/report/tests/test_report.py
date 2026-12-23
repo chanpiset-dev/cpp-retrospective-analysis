@@ -347,6 +347,42 @@ class LogicTest(unittest.TestCase):
         self.assertEqual(g.loc[0, "plan_week_count"], at_peak.plan_week_count.sum())
         self.assertEqual(g.loc[0, "adjusted_week_count"], at_peak.adjusted_week_count.sum())
 
+    def test_period_overlap_and_zero_denominator(self):
+        w = _weekly([0,10,20,20,30,10], [1,1.1,.9,100,1,1])
+        w["eligible_min_sale_st_date"] = w.sales_week.iloc[1]
+        w.loc[1, "prom_perd"] = 1
+        w = dd.derive(w)
+        f = dd.period_counts(w).query("bu_cd == '01'").set_index("period_id")
+        self.assertEqual(f.weeks.tolist(), [6,4,4])
+        self.assertEqual(f.eligible_n.tolist(), [4,3,4])
+        self.assertEqual(f.adjusted.tolist(), [2,2,2])
+        self.assertEqual(f.up_n.tolist(), [1,1,1])
+        self.assertEqual(f.down_n.tolist(), [1,1,1])
+        self.assertEqual(f.extreme_n.tolist(), [1,1,1])
+        self.assertEqual(f.median_idx.tolist(), [50.45]*3)
+        only = dd.period_counts(w.iloc[:1])
+        self.assertTrue(only.eligible_n.eq(0).all())
+        self.assertTrue(only.median_idx.isna().all())
+
+    def test_period_totals_and_matched_axes(self):
+        from cpp_report import report_plots as rp
+        import matplotlib.pyplot as plt
+        frames = self.frames
+        self.assertTrue(all(rl.check_frames(frames).values()))
+        for reason in (False, True):
+            left = rp.page_launch_rates(frames["launch"], reasons=reason)
+            right = (rp.page_peak_offset_reason if reason else rp.page_peak_offset)(frames["peak_offset"])
+            try:
+                self.assertEqual(len(left.axes),len(right.axes))
+                for a,b in zip(left.axes,right.axes):
+                    self.assertEqual(a.get_ylim(),b.get_ylim())
+                    self.assertEqual(list(a.get_xticks()),list(range(-8,9)))
+                    self.assertEqual(a.get_xlim(),b.get_xlim())
+                    self.assertIn("n",[t.get_text() for t in b.texts])
+            finally:
+                plt.close(left)
+                plt.close(right)
+
     def test_sql_templates_format(self):
         for file, _ in rl.QUERIES.values():
             sql = rl.read_sql(file, table="p.d.t", rank_expr="SUM(sls_qty)")
