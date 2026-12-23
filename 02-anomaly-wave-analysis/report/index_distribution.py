@@ -9,7 +9,7 @@ BINS = ["<0", "[0,0.5)", "[0.5,0.9]", "(0.9,1)", "1", "(1,1.1)", "[1.1,2)", "[2,
         "[2千,5千)", "[5千,1万)", "1万以上"]
 COLUMNS = ["bu_cd", "bu_name", "yrssn", "bin_id", "plan_week_count", "total_count",
            "adjusted_week_count", "adjusted_count", "max_index", "adjusted_max", "zero_count",
-           "early_count", "later_count", "plan_qty", "adjusted_week_qty"]
+           "pre_count", "early_count", "later_count", "plan_qty", "adjusted_week_qty"]
 
 
 def synthetic_distribution(w):
@@ -22,17 +22,17 @@ def synthetic_distribution(w):
         [a < 0, a < .5, a <= .9, a < 1, a == 1, a < 1.1, a < 2, a < 5, a < 10,
          a < 50, a < 100, a < 500, a < 1000, a < 2000, a < 5000, a < 10000],
         range(16), default=16)
-    x["start"] = x.sales_week.where(x.sls_qty > 0)
-    days = (x.sales_week - x.groupby(keys + ["sls_sum_id"]).start.transform("min")).dt.days
+    start = pd.to_datetime(x.eligible_min_sale_st_date)
+    days = (x.sales_week - start.dt.to_period("W-SUN").dt.start_time).dt.days
     flag = x.is_adjusted
-    x = x.assign(early=flag & days.between(0, 27), later=flag & (days >= 28),
+    x = x.assign(pre=flag & (days < 0), early=flag & days.between(0, 27), later=flag & (days >= 28),
                  zero=x.sls_qty.eq(0), aid=x.sls_sum_id.where(flag), aval=a.where(flag),
                  aq=x.sls_qty.where(flag, 0))
     return x.groupby(keys + ["bin_id"], as_index=False).agg(
         plan_week_count=("sls_sum_id", "size"), total_count=("sls_sum_id", "nunique"),
         adjusted_week_count=("is_adjusted", "sum"), adjusted_count=("aid", "nunique"),
         max_index=("adjst_val", "max"), adjusted_max=("aval", "max"), zero_count=("zero", "sum"),
-        early_count=("early", "sum"), later_count=("later", "sum"),
+        pre_count=("pre", "sum"), early_count=("early", "sum"), later_count=("later", "sum"),
         plan_qty=("sls_qty", "sum"), adjusted_week_qty=("aq", "sum"))
 
 
@@ -94,7 +94,7 @@ def pages(data, finish):
     fig.subplots_adjust(top=.86, bottom=.105, hspace=.57)
     detail = plt.figure(figsize=(17, 9))
     detail.suptitle("図0b　極端な指数と立ち上がり期の比較", x=.025, ha="left", fontsize=17)
-    detail.text(.025,.902,"初期＝評価期間内で計画数量が初めて正になる週から4週間。以降＝5週目以降。各期間の分母 n は意思入れありの集約×週数。",fontsize=11)
+    detail.text(.025,.902,"初期＝条件を満たす単品の最早販売開始週から4週間。以降＝5週目以降。各期間の分母 n は意思入れありの集約×週数。",fontsize=11)
     detail.text(.025,.856,"最大値と1,000以上の件数は評価期間全体。割合は各期間で指数が各条件を満たす比率。— は対象なし。",fontsize=10)
     ax = detail.add_axes([.025,.16,.95,.64])
     ax.axis("off")
@@ -110,5 +110,57 @@ def pages(data, finish):
         if r == 0:
             cell.get_text().set_color("white")
             cell.set_height(cell.get_height()*1.55)
-    detail.text(.025,.083,"計画上の初期は実際の発売時期と異なる場合がある。指数の算出式は未確認のため、数量の変化率として解釈しない。",fontsize=10)
-    return [fig, detail]
+    detail.text(.025,.083,"開始前の週は初期・以降に含めない。指数の算出式は未確認のため、数量の変化率として解釈しない。",fontsize=10)
+    return [fig, tail_page(data), detail]
+
+
+def tail_summary(data):
+    """同一集約の複数週を含む。率は同じ母集団内の週数から計算する。"""
+    rows = []
+    for (bu, ss), g in data.groupby(["bu_name", "yrssn"]):
+        for col in ["plan_week_count", "adjusted_week_count", "pre_count", "early_count", "later_count"]:
+            n = int(g[col].sum())
+            row = dict(bu_name=bu, yrssn=ss, population=col, n=n)
+            for cutoff, first in [(5, 8), (10, 9), (100, 10), (1000, 13), (5000, 15)]:
+                k = int(g.loc[g.bin_id >= first, col].sum())
+                row[f"n_ge_{cutoff}"] = k
+                row[f"pct_ge_{cutoff}"] = 100 * k / n if n else np.nan
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def tail_page(data):
+    stats = tail_summary(data)
+    fig, axes = plt.subplots(1, 2, figsize=(17, 9))
+    fig.subplots_adjust(left=.065, right=.985, top=.78, bottom=.14, wspace=.18)
+    fig.suptitle("図0a　高い指数はどれくらいあるか", x=.025, ha="left", fontsize=18)
+    fig.text(.025, .90, "各セルは件数と行内割合。単位は集約×週。右側のしきい値を満たす週は左側にも含むため、列同士は加算しない。", fontsize=11)
+    fig.text(.025, .855, "全体は計画数量ゼロ・限定・売変も含む。開始前・初期・以降は意思入れありのみ。初期は対象単品の最早販売開始週から4週間。", fontsize=10)
+    for ax, ss in zip(axes, ["26Sp","26Su"]):
+        ax.axis("off")
+        ax.set_title(ss, loc="left", fontsize=14)
+        part = stats[stats.yrssn == ss]
+        if part.empty:
+            continue
+        rows = []
+        labels = dict(zip(stats.population.unique(), ["全体","あり","開始前","初期","以降"]))
+        for r in part.itertuples():
+            cells = [r.bu_name, labels[r.population], f"{r.n:,}"]
+            for t in [5,10,100,1000,5000]:
+                k = getattr(r, f"n_ge_{t}")
+                pct = getattr(r, f"pct_ge_{t}")
+                rate = "<0.1%" if 0 < pct < .1 else f"{pct:.1f}%"
+                cells.append(f"{k:,} ({rate})" if r.n else "—")
+            rows.append(cells)
+        grid = ax.table(cellText=rows, colLabels=["事業","対象","分母","5以上","10以上","100以上","千以上","5千以上"],
+                        colWidths=[.07,.10,.10]+[.146]*5, cellLoc="center", bbox=[0,0,1,1])
+        grid.auto_set_font_size(False)
+        grid.set_fontsize(8)
+        for (i,j), cell in grid.get_celld().items():
+            cell.set_edgecolor("white")
+            cell.set_facecolor("#203d56" if i == 0 else "#ffe6c7" if i % 5 == 4 else
+                               "#ebf2f6" if (i-1)//5 % 2 == 0 else "#f4f6f8")
+            if not i:
+                cell.get_text().set_color("white")
+    fig.text(.025,.062,"— は対象週なし。高指数は数量の増加倍率を意味するとは限らない。事業別の比較では分母の大きさも確認する。", fontsize=10)
+    return fig

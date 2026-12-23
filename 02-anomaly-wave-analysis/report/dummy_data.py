@@ -55,6 +55,7 @@ def make_weekly(n_per_group=40, seed=0):
                 for w, q, a, p in zip(weeks, qty, idx, prom):
                     rows.append(dict(
                         bu_cd=BU_CODES[bu], bu_name=bu, sls_sum_id=sid, yrssn=yrssn, dept_cd_name=dept,
+                        eligible_min_sale_st_date=weeks[i % 4] + pd.Timedelta(days=2),
                         snapshot_week=pd.Timestamp("2025-08-25"), sales_week=w, adjst_val=a, sls_qty=q,
                         prom_perd=p, mkdn_rtio=0.0,
                     ))

@@ -1,9 +1,7 @@
 -- 図0・0b。母集団は期間計画数量が正の販売集約。明細は転送しない。
 WITH dated AS (
   SELECT bu_cd, bu_name, yrssn, sls_sum_id, sales_week, adjst_val, sls_qty, is_adjusted,
-    MIN(IF(sls_qty > 0, sales_week, NULL)) OVER (
-      PARTITION BY bu_cd, yrssn, sls_sum_id
-    ) AS first_positive
+    DATE_TRUNC(eligible_min_sale_st_date, WEEK(MONDAY)) AS start_week
   FROM `{table}`
 ),
 binned AS (
@@ -28,7 +26,7 @@ binned AS (
       WHEN adjst_val < 10000 THEN 15
       ELSE 16
     END AS bin_id,
-    DATE_DIFF(sales_week, first_positive, DAY) AS days_from_start
+    DATE_DIFF(sales_week, start_week, DAY) AS days_from_start
   FROM dated
 )
 SELECT bu_cd, bu_name, yrssn, bin_id,
@@ -39,6 +37,7 @@ SELECT bu_cd, bu_name, yrssn, bin_id,
   MAX(adjst_val) AS max_index,
   MAX(IF(is_adjusted, adjst_val, NULL)) AS adjusted_max,
   COUNTIF(sls_qty = 0) AS zero_count,
+  COUNTIF(is_adjusted AND days_from_start < 0) AS pre_count,
   COUNTIF(is_adjusted AND days_from_start BETWEEN 0 AND 27) AS early_count,
   COUNTIF(is_adjusted AND days_from_start >= 28) AS later_count,
   SUM(sls_qty) AS plan_qty,

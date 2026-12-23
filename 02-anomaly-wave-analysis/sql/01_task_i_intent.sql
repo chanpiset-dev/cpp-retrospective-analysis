@@ -9,14 +9,8 @@
 --   * 80番台部門を除外（タスク①と同じSKU属性の代表部門）
 --   * 2025-08-25断面に週次レコードが存在する販売集約
 --
--- 今回適用しない条件（既存中間テーブル/タスク①SQLに必要な項目がない、または依頼により保留）:
---   * MDカテゴリ4除外: 現行usage_panelの属性付与CTEにMDカテゴリがないため適用しない。
---   * オフィシャル販売開始・終了月: 参照中間テーブルとタスク①SQLで取得していないため適用しない。
---   * カバー率7割: 分子・分母・判定単位が未定義のため適用しない。
---   * 複数商品に対する個品条件: 今回の販売集約対象条件としては適用しない。
---
--- 補正前数量は存在しない前提。adjst_valから補正前波形を逆算しない。
--- 計画数量ゼロ/通常範囲/同値3週以上/限定・売変は指数を保持したまま区分として出力する。
+--   * 代表シーズン内で同一単品がMD 1〜3と販売開始・終了条件を満たすこと
+-- カバー率7割は未適用。補正前数量の逆算は行わない。
 
 CREATE OR REPLACE TABLE
   `fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_weekly_adjustment` AS
@@ -42,6 +36,9 @@ item_master AS (
     ms.dsply_clr_cd,
     ms.dsply_sz_cd,
     ms.dsply_le_cd,
+    ma.sub_category_1,
+    ms.sale_st_date,
+    ms.sale_ed_date,
     ms.yr_cd,
     ms.ssn_cd,
     CONCAT(ma.display_department_cd, ': ', ma.display_department_name) AS dept_cd_name
@@ -53,7 +50,7 @@ item_master AS (
 ),
 
 -- 03. タスク①と同様、販売集約ごとにSKU数最多の年シーズン・部門を採用。
-target_sls_sum AS (
+representative AS (
   SELECT
     br.bu_cd,
     br.sls_sum_id,
@@ -80,6 +77,74 @@ target_sls_sum AS (
   ) = 1
 ),
 
+get_md_ctgry AS
+(
+  SELECT DISTINCT
+    sku.bu_cd,
+    sku.itm_cd,
+    pln.md_ctgry
+  FROM `fr-prd-datalake.prd_dlk_serving_AGE.t_sme_ofcl_pln_ssn_pln_area_pln_sum` AS pln
+  INNER JOIN
+  (
+    SELECT DISTINCT
+      pln_area_cd, bu_cd
+    FROM `fr-stg-age-cmn.prdrpl_udd.m_age_pln_ptn_pln_area_bu`
+  ) AS area
+  ON pln.pln_area_cd = area.pln_area_cd
+  INNER JOIN
+  (
+    SELECT DISTINCT
+      bu_cd, itm_cd, pln_sum_id
+    FROM `fr-prd-age-cmn.ingr_master.master_sku`
+  )
+  AS sku
+  ON area.bu_cd = sku.bu_cd
+  AND pln.pln_sum_id = sku.pln_sum_id
+),
+
+-- 添付版と同じ事業×単品キー。対象MDが一つでもあれば1行にする。
+md_ok AS (
+  SELECT DISTINCT bu_cd, itm_cd
+  FROM get_md_ctgry
+  WHERE md_ctgry IN ('1', '2', '3')
+),
+
+item_flags AS (
+  SELECT b.bu_cd, b.sls_sum_id, b.yrssn, i.itm_cd, i.sub_category_1, i.sale_st_date, i.sale_ed_date,
+    m.itm_cd IS NOT NULL AS md_pass,
+    CASE b.yrssn
+      WHEN '26Sp' THEN i.sale_st_date BETWEEN DATE '2025-11-01' AND DATE '2025-12-31'
+      WHEN '26Su' THEN i.sale_st_date BETWEEN DATE '2025-12-01' AND DATE '2026-02-28'
+    END AS start_pass,
+    CASE b.yrssn
+      WHEN '26Sp' THEN i.sale_ed_date >= DATE '2026-07-31'
+      WHEN '26Su' THEN i.sale_ed_date >= DATE '2026-08-31'
+    END AS end_pass
+  FROM representative AS b
+  JOIN sku_bridge AS br USING (bu_cd, sls_sum_id)
+  JOIN item_master AS i USING (bu_cd, itm_cd, dsply_clr_cd, dsply_sz_cd, dsply_le_cd)
+  LEFT JOIN md_ok AS m USING (bu_cd, itm_cd)
+  WHERE (b.yrssn = '26Sp' AND i.ssn_cd = '1')
+     OR (b.yrssn = '26Su' AND i.ssn_cd = '2')
+),
+
+-- 対象単品のみから属性を付与。商品群は集約内で一意という前提。
+eligible AS (
+  SELECT bu_cd, sls_sum_id, yrssn,
+    MIN(sub_category_1) AS sub_category_1,
+    COUNT(DISTINCT itm_cd) AS eligible_item_count,
+    MIN(sale_st_date) AS eligible_min_sale_st_date,
+    MAX(sale_ed_date) AS eligible_max_sale_ed_date
+  FROM item_flags
+  WHERE md_pass AND start_pass AND end_pass
+  GROUP BY bu_cd, sls_sum_id, yrssn
+),
+target_sls_sum AS (
+  SELECT e.*, r.dept_cd_name
+  FROM eligible AS e
+  JOIN representative AS r USING (bu_cd, sls_sum_id, yrssn)
+),
+
 -- 04. 固定断面の週次スナップショットに属性を付与。
 snapshot_base AS (
   SELECT
@@ -95,6 +160,10 @@ snapshot_base AS (
     p.sls_sum_id,
     t.yrssn,
     t.dept_cd_name,
+    t.sub_category_1,
+    t.eligible_item_count,
+    t.eligible_min_sale_st_date,
+    t.eligible_max_sale_ed_date,
     p.if_mt_oprn_date AS snapshot_week,
     p.frst_dy_of_wk AS sales_week,
     p.adjst_val,
@@ -259,6 +328,10 @@ SELECT
   e.sls_sum_id,
   e.yrssn,
   e.dept_cd_name,
+  e.sub_category_1,
+  e.eligible_item_count,
+  e.eligible_min_sale_st_date,
+  e.eligible_max_sale_ed_date,
   e.snapshot_week,
   e.sales_week,
   e.adjst_val,

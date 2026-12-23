@@ -129,6 +129,7 @@ def check_frames(frames):
     for col in ("plan_week_count", "adjusted_week_count"):
         checks[f"図0と表Fの {col} が一致"] = bool(
             bins.groupby(keys)[col].sum().eq(s.groupby(keys)[col].sum()).all())
+    checks["図0の時期別件数"] = bool((bins.pre_count + bins.early_count + bins.later_count == bins.adjusted_week_count).all())
     checks["図0の区分が有効"] = bool(bins.bin_id.isin(range(len(dist.BINS))).all())
     return checks
 
