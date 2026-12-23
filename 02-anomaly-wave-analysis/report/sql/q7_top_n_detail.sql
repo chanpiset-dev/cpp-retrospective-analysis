@@ -1,4 +1,4 @@
--- 図5: 事業 × シーズンごとに、評価期間内の補正後計画数量が大きい上位N集約の週次明細
+-- 図5: 事業 × シーズンごとに、意思入れあり集約のうち評価期間内の補正後計画数量が大きい上位N集約の週次明細
 -- {rank_expr}: 並べ替えに使う集約関数。SUM(sls_qty)=評価期間内の合計、MAX(sls_qty)=ピーク週の数量
 -- @top_n: 事業 × シーズンごとの取得件数（0なら空）
 -- @top_n_per_dept: 1部門あたりの上限（0以下なら無制限）。1にすると部門が重ならない上位N集約になる
@@ -12,6 +12,7 @@ WITH ranked AS (
     {rank_expr} AS rank_qty
   FROM `{table}`
   GROUP BY bu_cd, bu_name, yrssn, dept_cd_name, sls_sum_id
+  HAVING LOGICAL_OR(is_adjusted)
 ),
 in_dept AS (
   SELECT
@@ -45,7 +46,7 @@ SELECT
   d.sls_qty,
   d.adjst_val,
   d.reason,
-  d.is_intent_candidate,
+  d.is_adjusted,
   d.is_peak_week,
   d.is_near_peak
 FROM top_n AS t

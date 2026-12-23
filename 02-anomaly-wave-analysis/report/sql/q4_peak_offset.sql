@@ -1,25 +1,18 @@
--- 図4は最寄りのピークからの距離別に、集約×週の候補率を集計する（負＝前、正＝後、近傍は±2週）。
--- 分母は候補＋限定・売変＋通常範囲＋同値3週以上連続。判定が「指数欠損」の行は除く。
--- 図4bは指数欠損を含む全5区分を total_week_cnt で割る。
+-- 図4・4bとも距離別の全対象集約×週が分母。計画数量ゼロの週も含む。
 SELECT
   bu_cd,
   bu_name,
   yrssn,
   weeks_from_peak,
-  COUNTIF(is_intent_candidate AND index_direction = '上方') AS candidate_up_cnt,
-  COUNTIF(is_intent_candidate AND index_direction = '下方') AS candidate_down_cnt,
-  COUNTIF(is_intent_candidate) AS candidate_week_cnt,
-  COUNTIF(reason IN (
-      '限定・売変', '通常範囲', '同値3週以上連続', '意思入れ候補'
-    )) AS classified_week_cnt,
-  COUNTIF(reason IN (
-      '限定・売変', '通常範囲', '同値3週以上連続'
-    )) AS noncandidate_week_cnt,
+  COUNTIF(is_adjusted AND index_direction = '上方') AS adjusted_up_cnt,
+  COUNTIF(is_adjusted AND index_direction = '下方') AS adjusted_down_cnt,
+  COUNTIF(is_adjusted) AS adjusted_week_count,
+  COUNTIF(NOT is_adjusted) AS unadjusted_week_count,
   COUNTIF(reason = '限定・売変') AS promo_week_cnt,
   COUNTIF(reason = '通常範囲') AS normal_week_cnt,
   COUNTIF(reason = '同値3週以上連続') AS flat_week_cnt,
-  COUNTIF(reason = '指数欠損') AS missing_week_cnt,
-  COUNT(*) AS total_week_cnt
+  COUNTIF(reason = '計画数量ゼロ') AS zero_week_cnt,
+  COUNT(*) AS plan_week_count
 FROM `{table}`
 WHERE weeks_from_peak IS NOT NULL
 GROUP BY bu_cd, bu_name, yrssn, weeks_from_peak

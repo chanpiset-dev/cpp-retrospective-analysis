@@ -16,7 +16,7 @@
 --   * 複数商品に対する個品条件: 今回の販売集約対象条件としては適用しない。
 --
 -- 補正前数量は存在しない前提。adjst_valから補正前波形を逆算しない。
--- 同値3週以上/通常範囲/限定・売変は指数を保持したまま区分として出力する。
+-- 計画数量ゼロ/通常範囲/同値3週以上/限定・売変は指数を保持したまま区分として出力する。
 
 CREATE OR REPLACE TABLE
   `fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_weekly_adjustment` AS
@@ -129,6 +129,7 @@ with_run_id AS (
     *,
     SUM(CASE
       WHEN prev_sales_week IS NULL
+        OR adjst_val IS NULL
         OR adjst_val IS DISTINCT FROM prev_adjst_val
         OR DATE_DIFF(sales_week, prev_sales_week, DAY) != 7
       THEN 1 ELSE 0
@@ -162,11 +163,11 @@ classified AS (
       ELSE FALSE
     END AS in_eval,
     CASE
-      WHEN adjst_val IS NULL THEN '欠損'
+      WHEN adjst_val IS NULL THEN NULL
       WHEN adjst_val < 0.5 THEN '<0.5'
       WHEN adjst_val < 0.7 THEN '0.5-0.7'
-      WHEN adjst_val < 0.9 THEN '0.7-0.9'
-      WHEN adjst_val < 1.1 THEN '0.9-1.1'
+      WHEN adjst_val <= 0.9 THEN '[0.7,0.9]'
+      WHEN adjst_val < 1.1 THEN '(0.9,1.1)'
       WHEN adjst_val < 1.3 THEN '1.1-1.3'
       WHEN adjst_val < 1.5 THEN '1.3-1.5'
       WHEN adjst_val < 2 THEN '1.5-2'
@@ -175,19 +176,19 @@ classified AS (
       ELSE '>=5'
     END AS index_band,
     CASE
-      WHEN COALESCE(prom_perd, 0) > 0 OR COALESCE(mkdn_rtio, 0) > 0
-        THEN '限定・売変'
-      WHEN adjst_val IS NULL THEN '指数欠損'
+      -- Task 1 plan_weekly と同じ順序。数量ゼロ週も連続判定と分母に残す。
+      WHEN sls_qty = 0 THEN '計画数量ゼロ'
       WHEN adjst_val > 0.9 AND adjst_val < 1.1 THEN '通常範囲'
       WHEN run_length >= 3 THEN '同値3週以上連続'
-      ELSE '意思入れ候補'
+      WHEN prom_perd > 0 OR mkdn_rtio > 0 THEN '限定・売変'
+      ELSE '意思入れあり'
     END AS reason
   FROM with_run_length
 ),
 evaluation AS (
   SELECT
     *,
-    reason = '意思入れ候補' AS is_intent_candidate,
+    reason = '意思入れあり' AS is_adjusted,
     ABS(adjst_val - 1) AS index_deviation,
     CASE
       WHEN adjst_val > 1 THEN '上方'
@@ -199,6 +200,8 @@ evaluation AS (
     ) AS adjusted_plan_peak_qty
   FROM classified
   WHERE in_eval
+  -- Task 2 のシーズン別評価期間内で Task 1 の plan_qty > 0 を適用。
+  QUALIFY SUM(sls_qty) OVER (PARTITION BY bu_cd, sls_sum_id, snapshot_week) > 0
 ),
 -- 07. 補正後計画数量が最大の週をピーク週とする。同値の週はすべてピーク週。
 peak_weeks AS (
@@ -264,7 +267,7 @@ SELECT
   e.mkdn_rtio,
   e.index_band,
   e.reason,
-  e.is_intent_candidate,
+  e.is_adjusted,
   e.index_deviation,
   e.index_direction,
   e.adjusted_plan_peak_qty,
@@ -273,10 +276,10 @@ SELECT
   e.weeks_from_peak,
   e.is_near_peak,
   COALESCE(e.weeks_from_peak = 0, FALSE) AS is_peak_week,
-  -- 集約内にピーク近傍の意思入れ候補週が1週でもあるか（集約単位の値を全週に付与）
-  LOGICAL_OR(e.is_intent_candidate AND e.is_near_peak) OVER (
+  -- 集約内にピーク近傍の意思入れあり週が1週でもあるか（集約単位の値を全週に付与）
+  LOGICAL_OR(e.is_adjusted AND e.is_near_peak) OVER (
     PARTITION BY e.bu_cd, e.sls_sum_id, e.snapshot_week
-  ) AS candidate_near_adjusted_peak
+  ) AS is_adjusted_near_peak
 FROM with_peak AS e
 LEFT JOIN peak_summary AS p
   USING (bu_cd, sls_sum_id, snapshot_week);

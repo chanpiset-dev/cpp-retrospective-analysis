@@ -12,23 +12,23 @@ SQL_TABLE_IN_FILE = "fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_wee
 TOTAL = "全事業"
 BU_ORDER = ["JP", "CN", "US", "KR", "EU", "TW"]
 SEASONS = ["26Sp", "26Su"]
-BAND_LABELS = ["<0.5", "0.5-0.7", "0.7-0.9", "0.9-1.1", "1.1-1.3", "1.3-1.5", "1.5-2", "2-3", "3-5", ">=5", "欠損"]
-REASON_LABELS = ["通常範囲", "同値3週以上連続", "限定・売変", "意思入れ候補", "指数欠損"]
+BAND_LABELS = ["<0.5", "0.5-0.7", "[0.7,0.9]", "(0.9,1.1)", "1.1-1.3", "1.3-1.5", "1.5-2", "2-3", "3-5", ">=5"]
+REASON_LABELS = ["通常範囲", "同値3週以上連続", "限定・売変", "意思入れあり", "計画数量ゼロ"]
 PEAK_NEAR_WEEKS = 2
 
 # 名前 -> (SQLファイル, 必須列)
 QUERIES = {
-    "index_band": ("q1_index_band.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "index_band", "sls_sum_cnt", "candidate_sls_sum_cnt", "total_sls_sum_cnt", "total_candidate_sls_sum_cnt",
-                                                     "sls_qty_sum", "candidate_sls_qty_sum", "total_sls_qty_sum", "total_candidate_sls_qty_sum"]),
+    "index_band": ("q1_index_band.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "index_band", "sls_sum_cnt", "adjusted_count", "total_sls_sum_cnt", "total_adjusted_count",
+                                                     "sls_qty_sum", "adjusted_plan_qty_sum", "total_plan_qty_sum", "total_adjusted_plan_qty_sum"]),
     "reason": ("q2_reason.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "reason", "sls_sum_cnt", "total_sls_sum_cnt"]),
-    "direction": ("q3_candidate_direction.sql", ["bu_cd", "bu_name", "yrssn", "index_direction", "adjst_band", "candidate_week_cnt", "candidate_sls_sum_cnt", "adjst_p50"]),
-    "peak_offset": ("q4_peak_offset.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_peak", "candidate_up_cnt", "candidate_down_cnt", "candidate_week_cnt", "classified_week_cnt", "noncandidate_week_cnt", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "missing_week_cnt", "total_week_cnt"]),
-    "summary": ("q5_summary.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_cnt", "candidate_sls_sum_cnt", "candidate_near_peak_sls_sum_cnt", "up_sls_sum_cnt", "down_sls_sum_cnt", "both_sls_sum_cnt", "multi_peak_sls_sum_cnt", "candidate_week_cnt", "total_week_cnt", "total_sls_qty", "candidate_sls_qty", "median_candidate_deviation"]),
-    "dept_reason": ("q6_dept_reason.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sales_week", "sls_sum_cnt", "candidate_sls_sum_cnt", "promo_sls_sum_cnt", "flat_sls_sum_cnt", "normal_sls_sum_cnt"]),
-    "weeks_dist": ("q8_candidate_weeks_dist.sql", ["bu_cd", "bu_name", "yrssn", "candidate_weeks_bucket", "candidate_sls_sum_cnt"]),
-    "detail": ("q7_top_n_detail.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_id", "qty_rank", "rank_qty", "sales_week", "sls_qty", "adjst_val", "reason", "is_intent_candidate", "is_peak_week", "is_near_peak"]),
+    "direction": ("q3_candidate_direction.sql", ["bu_cd", "bu_name", "yrssn", "index_direction", "adjst_band", "adjusted_week_count", "adjusted_count", "adjst_p50"]),
+    "peak_offset": ("q4_peak_offset.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_peak", "adjusted_up_cnt", "adjusted_down_cnt", "adjusted_week_count", "unadjusted_week_count", "promo_week_cnt", "normal_week_cnt", "flat_week_cnt", "zero_week_cnt", "plan_week_count"]),
+    "summary": ("q5_summary.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_cnt", "adjusted_count", "adjusted_near_peak_sls_sum_cnt", "up_sls_sum_cnt", "down_sls_sum_cnt", "both_sls_sum_cnt", "multi_peak_sls_sum_cnt", "adjusted_week_count", "plan_week_count", "total_plan_qty", "adjusted_plan_qty", "median_adjusted_deviation"]),
+    "dept_reason": ("q6_dept_reason.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sales_week", "sls_sum_cnt", "adjusted_count", "zero_sls_sum_cnt", "promo_sls_sum_cnt", "flat_sls_sum_cnt", "normal_sls_sum_cnt"]),
+    "weeks_dist": ("q8_candidate_weeks_dist.sql", ["bu_cd", "bu_name", "yrssn", "adjusted_weeks_bucket", "adjusted_count"]),
+    "detail": ("q7_top_n_detail.sql", ["bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_id", "qty_rank", "rank_qty", "sales_week", "sls_qty", "adjst_val", "reason", "is_adjusted", "is_peak_week", "is_near_peak"]),
 }
-ADJST_BANDS = ["<0.5", "0.5-0.7", "0.7-0.9", "1.1-1.3", "1.3-1.5", "1.5-2", "2-3", "3-5", ">=5"]
+ADJST_BANDS = ["<0.5", "0.5-0.7", "[0.7,0.9]", "1.1-1.3", "1.3-1.5", "1.5-2", "2-3", "3-5", ">=5"]
 WEEKS_BUCKETS = ["1週", "2週", "3-4週", "5週以上"]
 RANK_EXPR = {"total": "SUM(sls_qty)", "peak": "MAX(sls_qty)"}
 DATE_COLUMNS = ["sales_week"]
@@ -95,24 +95,33 @@ def check_frames(frames):
         got = f.groupby(["bu_cd", "yrssn", "sales_week"])["sls_sum_cnt"].sum()
         tot = f.groupby(["bu_cd", "yrssn", "sales_week"])["total_sls_sum_cnt"].first()
         checks[f"{key}: セル合計=週の集約数"] = bool((got == tot).all())
-    checks["図1b: 候補の集約数 <= 集約数"] = bool((frames["index_band"].candidate_sls_sum_cnt <= frames["index_band"].sls_sum_cnt).all())
+    checks["図1b: 意思入れありの集約数 <= 集約数"] = bool((frames["index_band"].adjusted_count <= frames["index_band"].sls_sum_cnt).all())
     ib = frames["index_band"]
     checks["図1q: 数量のセル合計=週の数量"] = bool(np.allclose(
         ib.groupby(["bu_cd", "yrssn", "sales_week"])["sls_qty_sum"].sum(),
-        ib.groupby(["bu_cd", "yrssn", "sales_week"])["total_sls_qty_sum"].first()))
-    checks["図1bq: 候補の数量 <= 数量"] = bool((ib.candidate_sls_qty_sum <= ib.sls_qty_sum + 1e-6).all())
+        ib.groupby(["bu_cd", "yrssn", "sales_week"])["total_plan_qty_sum"].first()))
+    checks["図1bq: 意思入れありの数量 <= 数量"] = bool((ib.adjusted_plan_qty_sum <= ib.sls_qty_sum + 1e-6).all())
     checks["図1と図2の週の集約数が一致"] = bool(
         frames["index_band"].groupby(["bu_cd", "yrssn", "sales_week"])["total_sls_sum_cnt"].first()
         .equals(frames["reason"].groupby(["bu_cd", "yrssn", "sales_week"])["total_sls_sum_cnt"].first())
     )
     s = frames["summary"]
-    checks["候補あり集約数 <= 集約数"] = bool((s.candidate_sls_sum_cnt <= s.sls_sum_cnt).all())
-    checks["ピーク近傍の候補あり <= 候補あり"] = bool((s.candidate_near_peak_sls_sum_cnt <= s.candidate_sls_sum_cnt).all())
+    checks["意思入れあり集約数 <= 集約数"] = bool((s.adjusted_count <= s.sls_sum_cnt).all())
+    checks["ピーク近傍の意思入れあり <= 意思入れあり"] = bool((s.adjusted_near_peak_sls_sum_cnt <= s.adjusted_count).all())
     checks["事業×シーズンが想定内"] = bool(set(s.yrssn) <= set(SEASONS))
-    checks["候補の方向別件数 = 候補週数(図4)"] = bool(
-        (frames["peak_offset"][["candidate_up_cnt", "candidate_down_cnt"]].sum(axis=1)
-         == frames["peak_offset"].candidate_week_cnt).all()
+    checks["意思入れありの方向別件数 = 意思入れあり週数(図4)"] = bool(
+        (frames["peak_offset"][["adjusted_up_cnt", "adjusted_down_cnt"]].sum(axis=1)
+         == frames["peak_offset"].adjusted_week_count).all()
     )
+    p = frames["peak_offset"]
+    checks["意思入れあり＋なし＝全対象週"] = bool(
+        (p.adjusted_week_count + p.unadjusted_week_count == p.plan_week_count).all())
+    checks["なしの4条件の合計"] = bool(
+        (p.unadjusted_week_count == p.zero_week_cnt + p.normal_week_cnt + p.flat_week_cnt + p.promo_week_cnt).all())
+    d = frames["direction"]
+    checks["図3の全件が表示区分内"] = bool(d.adjst_band.isin(ADJST_BANDS).all())
+    checks["図3と表Fの意思入れあり週数"] = bool(
+        d.loc[d.bu_name != TOTAL, "adjusted_week_count"].sum() == s.adjusted_week_count.sum())
     return checks
 
 
@@ -125,7 +134,7 @@ def bu_list(frame):
 def with_total_ratio(frame, category, order, count_col="sls_sum_cnt", total_col="total_sls_sum_cnt"):
     """週×区分の比率。事業ごと＋全事業（件数を合算してから割合を出す）。
 
-    count_col / total_col で分子・分母の列を選ぶ（図1bは candidate_sls_sum_cnt）。
+    count_col / total_col で分子・分母の列を選ぶ（図1bは adjusted_count）。
     戻り値の列: bu_name, yrssn, sales_week, category, sls_sum_cnt, total_sls_sum_cnt, ratio
     """
     f = frame[["bu_name", "yrssn", "sales_week", category, count_col, total_col]].rename(
@@ -147,28 +156,28 @@ def summarize(summary, by=("bu_name", "yrssn")):
     by = list(by)
     s = summary.groupby(by, as_index=False).agg(
         sls_sum_cnt=("sls_sum_cnt", "sum"),
-        candidate_sls_sum_cnt=("candidate_sls_sum_cnt", "sum"),
-        candidate_near_peak_sls_sum_cnt=("candidate_near_peak_sls_sum_cnt", "sum"),
+        adjusted_count=("adjusted_count", "sum"),
+        adjusted_near_peak_sls_sum_cnt=("adjusted_near_peak_sls_sum_cnt", "sum"),
         up_sls_sum_cnt=("up_sls_sum_cnt", "sum"),
         both_sls_sum_cnt=("both_sls_sum_cnt", "sum"),
         down_sls_sum_cnt=("down_sls_sum_cnt", "sum"),
         multi_peak_sls_sum_cnt=("multi_peak_sls_sum_cnt", "sum"),
-        candidate_week_cnt=("candidate_week_cnt", "sum"),
-        total_week_cnt=("total_week_cnt", "sum"),
-        total_sls_qty=("total_sls_qty", "sum"),
-        candidate_sls_qty=("candidate_sls_qty", "sum"),
-        median_candidate_deviation=("median_candidate_deviation", "median"),
+        adjusted_week_count=("adjusted_week_count", "sum"),
+        plan_week_count=("plan_week_count", "sum"),
+        total_plan_qty=("total_plan_qty", "sum"),
+        adjusted_plan_qty=("adjusted_plan_qty", "sum"),
+        median_adjusted_deviation=("median_adjusted_deviation", "median"),
     )
-    s["候補あり集約率"] = s.candidate_sls_sum_cnt / s.sls_sum_cnt
-    s["候補週率"] = s.candidate_week_cnt / s.total_week_cnt
-    s["ピーク近傍に候補あり率"] = s.candidate_near_peak_sls_sum_cnt / s.sls_sum_cnt
-    s["候補あり数量シェア"] = s.candidate_sls_qty / s.total_sls_qty
-    s["上方の候補ありシェア"] = s.up_sls_sum_cnt / s.candidate_sls_sum_cnt
+    s["意思入れあり集約率"] = s.adjusted_count / s.sls_sum_cnt
+    s["意思入れ率"] = s.adjusted_week_count / s.plan_week_count
+    s["ピーク近傍の意思入れあり集約率"] = s.adjusted_near_peak_sls_sum_cnt / s.sls_sum_cnt
+    s["意思入れあり数量シェア"] = s.adjusted_plan_qty / s.total_plan_qty
+    s["上方調整を含む集約の割合"] = s.up_sls_sum_cnt / s.adjusted_count
     return s
 
 
 def dept_week_rates(dept_reason, by=("yrssn", "dept_cd_name", "sales_week")):
-    """部門×週の候補率（事業を合算）。"""
-    g = dept_reason.groupby(list(by), as_index=False)[["sls_sum_cnt", "candidate_sls_sum_cnt"]].sum()
-    g["candidate_ratio"] = g.candidate_sls_sum_cnt / g.sls_sum_cnt
+    """部門×週の意思入れ率（事業を合算）。"""
+    g = dept_reason.groupby(list(by), as_index=False)[["sls_sum_cnt", "adjusted_count"]].sum()
+    g["adjustment_rate"] = g.adjusted_count / g.sls_sum_cnt
     return g

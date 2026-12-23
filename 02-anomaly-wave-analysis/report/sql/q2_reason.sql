@@ -13,7 +13,7 @@ total_per_group AS (
 reasons AS (
   SELECT * FROM UNNEST([
     STRUCT('通常範囲' AS reason, 1 AS reason_order),
-    ('同値3週以上連続', 2), ('限定・売変', 3), ('意思入れ候補', 4), ('指数欠損', 5)
+    ('同値3週以上連続', 2), ('限定・売変', 3), ('意思入れあり', 4), ('計画数量ゼロ', 5)
   ])
 ),
 grid AS (
