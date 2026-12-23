@@ -23,6 +23,8 @@ QUERIES = {
     "index_band": ("q1_index_band.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "index_band", "sls_sum_cnt", "adjusted_count", "total_sls_sum_cnt", "total_adjusted_count",
                                                      "sls_qty_sum", "adjusted_plan_qty_sum", "total_plan_qty_sum", "total_adjusted_plan_qty_sum",
                                                      "index_sum", "adjusted_index_sum", "qty_index_sum", "adjusted_qty_index_sum", "adjusted_median"]),
+    "cohort": ("q10_adjusted_cohort.sql", ["bu_cd", "bu_name", "yrssn", "sales_week", "weeks_from_start",
+                "cohort_count", "adjusted_count", "cohort_plan_qty_sum", "cohort_mean", "cohort_weighted", "cohort_median"]),
     "launch": ("q9_launch_week.sql", ["bu_cd", "bu_name", "yrssn", "weeks_from_start", "sls_sum_cnt",
                 "adjusted_count", "up_count", "down_count", "adjusted_plan_qty_sum",
                 "adjusted_mean", "adjusted_weighted", "adjusted_median"]),
@@ -148,6 +150,20 @@ def check_frames(frames):
     for col in ["sls_sum_cnt", "adjusted_count", "adjusted_plan_qty_sum"]:
         a, b = ib.groupby(keys)[col].sum(), launch.groupby(keys)[col].sum()
         checks["暦週と相対週の合計が一致 " + col] = bool(a.index.equals(b.index) and np.allclose(a, b))
+    cohort = frames["cohort"]
+    checks["図1k・1lの週軸と集約数"] = bool(
+        (cohort.sales_week.isna() ^ cohort.weeks_from_start.isna()).all()
+        and cohort.adjusted_count.le(cohort.cohort_count).all()
+        and cohort.cohort_median.notna().eq(cohort.cohort_count.gt(0)).all())
+    for axis, label, source in [("sales_week", "図1k", ib), ("weeks_from_start", "図1l", launch)]:
+        part = cohort.dropna(subset=[axis])
+        observed = part.set_index(keys + [axis]).adjusted_count.sort_index()
+        ref = source.groupby(keys + [axis]).adjusted_count.sum()
+        checks[label + "の週別意思入れあり数"] = bool(observed.index.equals(ref.index) and observed.eq(ref).all())
+        qty = part.groupby(keys).cohort_plan_qty_sum.sum()
+        expected = s.groupby(keys).adjusted_plan_qty.sum()
+        checks[label + "と表Fのあり集約の全期間数量"] = bool(
+            qty.index.equals(expected.index) and np.allclose(qty, expected))
     return checks
 
 

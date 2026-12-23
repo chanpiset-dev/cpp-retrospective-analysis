@@ -551,28 +551,36 @@ def page_dept_weekly(dept_reason, min_sls_sum=MIN_N, business=None):
     return fig
 
 
-def _count_row(ax, x, values, label):
+def _count_row(ax, x, values, label, row=0):
     """週ごとの件数をプロットと同じ横位置に置く。欠測はゼロと区別する。"""
-    ax.tick_params(axis="x", pad=16)
-    ax.text(-.01, -.055, label, transform=ax.transAxes, ha="right", va="top", fontsize=7)
+    ax.tick_params(axis="x", pad=16 + 12 * row)
+    y = -.055 - .095 * row
+    ax.text(-.01, y, label, transform=ax.transAxes, ha="right", va="top", fontsize=7)
     for pos, n in zip(x, values):
-        ax.text(pos, -.055, "—" if pd.isna(n) else f"{int(n)}", transform=ax.get_xaxis_transform(),
+        ax.text(pos, y, "—" if pd.isna(n) else f"{int(n)}", transform=ax.get_xaxis_transform(),
                 ha="center", va="top", fontsize=6 if len(x) <= 34 else 5, color=MUTED)
 
 
-def page_weekly_trend(weekly, *, adjusted_only=False, relative=False):
+def page_weekly_trend(weekly, *, adjusted_only=False, relative=False, cohort=False):
     """同じ週・同じ対象の計画数量と指数を左右の軸で表示する。"""
     import matplotlib.dates as mdates
     from matplotlib.ticker import StrMethodFormatter, MaxNLocator
 
-    adjusted_only = adjusted_only or relative
+    if cohort:
+        key = "weeks_from_start" if relative else "sales_week"
+        weekly = weekly.dropna(subset=[key]).copy()
+        if relative:
+            weekly[key] = weekly[key].astype(int)
+    adjusted_only = adjusted_only or relative or cohort
     prefix = "adjusted_" if adjusted_only else ""
     qty = "adjusted_plan_qty_sum" if adjusted_only else "sls_qty_sum"
+    if cohort:
+        prefix, qty = "cohort_", "cohort_plan_qty_sum"
     means = [prefix + "mean", prefix + "weighted"]
     scope = "図1h　その週に意思入れありの集約" if adjusted_only else "図1g　全集約"
     rows = rl.bu_list(weekly)
     if relative:
-        scope = "図1j　販売開始からの相対週別・意思入れありの集約"
+        scope = "図1j　相対週ごとに当週の意思入れあり集約のみ"
     note = "単純平均は各集約を等しく扱い、加重平均は補正後計画数量で重み付け。分母が0の指数は空白。縦軸はパネル別。"
     if adjusted_only:
         note += "n は各週の意思入れあり集約数。中央値は各集約の指数を順に並べた中央の値。"
@@ -580,6 +588,12 @@ def page_weekly_trend(weekly, *, adjusted_only=False, relative=False):
         note += "0は販売開始週。負は開始前。"
     else:
         note += "指数は数量の補正倍率とは限らない。"
+    if cohort:
+        scope = ("図1l　相対週" if relative else "図1k　暦週") + "　評価期間に1回以上意思入れありの集約（全週）"
+        note = ("数量・指数とも意思入れなしの週を含む。N＝その週に観測された対象集約数、n＝うち当週の意思入れあり集約数。"
+                "加重平均の重みは補正後計画数量。分母ゼロは空白。")
+        if relative:
+            note += "0は販売開始週。評価期間の端ではNが変わる。"
     fig, axes = _grid(rows, scope + "　｜　週別の計画数量と意思入れ指数", note,
                       figsize=(18, (3.25 if adjusted_only else 2.8) * len(rows) + 2))
     key = "weeks_from_start" if relative else "sales_week"
@@ -620,11 +634,13 @@ def page_weekly_trend(weekly, *, adjusted_only=False, relative=False):
             handles = [volume, simple, weighted]
             plotted = list(means)
             if adjusted_only:
-                median, = right.plot(weeks, g.adjusted_median, ":D", ms=3, lw=1.55,
+                median, = right.plot(weeks, g[prefix + "median"], ":D", ms=3, lw=1.55,
                                      color="#00755a", markerfacecolor="white", label="指数・中央値（右）")
                 handles.append(median)
-                plotted.append("adjusted_median")
-                _count_row(ax, weeks, g.adjusted_count, "n")
+                plotted.append(prefix + "median")
+                if cohort:
+                    _count_row(ax, weeks, g.cohort_count, "N")
+                _count_row(ax, weeks, g.adjusted_count, "n", row=int(cohort))
             if relative:
                 ax.axvline(0, color="#586576", lw=.8)
                 ax.set_xlim(weeks[0]-.6, weeks[-1]+.6)

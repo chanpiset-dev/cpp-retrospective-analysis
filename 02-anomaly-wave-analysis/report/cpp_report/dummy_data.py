@@ -99,6 +99,27 @@ def derive(df):
     return df
 
 
+def cohort_weeks(w):
+    keys = ["bu_cd", "bu_name", "yrssn"]
+    eligible = w.groupby(keys + ["sls_sum_id"]).is_adjusted.transform("any")
+    start = w.eligible_min_sale_st_date.dt.to_period("W-SUN").dt.start_time
+    q = w.sls_qty.where(eligible)
+    x = w.assign(weeks_from_start=(w.sales_week - start).dt.days // 7,
+                 member=w.sls_sum_id.where(eligible), qty=q, idx=w.adjst_val.where(eligible),
+                 product=q * w.adjst_val)
+    parts = []
+    for axis in ["sales_week", "weeks_from_start"]:
+        g = x.groupby(keys + [axis], as_index=False).agg(
+            cohort_count=("member", "nunique"), adjusted_count=("is_adjusted", "sum"),
+            cohort_plan_qty_sum=("qty", "sum"), cohort_mean=("idx", "mean"),
+            cohort_median=("idx", "median"), product=("product", "sum"))
+        g.loc[g.cohort_count == 0, "cohort_plan_qty_sum"] = np.nan
+        total = g.cohort_plan_qty_sum
+        g["cohort_weighted"] = g.pop("product") / total.where(total != 0)
+        parts.append(g)
+    return pd.concat(parts, ignore_index=True)
+
+
 def launch_weeks(w):
     start = pd.to_datetime(w.eligible_min_sale_st_date).dt.to_period("W-SUN").dt.start_time
     a = w.adjst_val.where(w.is_adjusted)
@@ -222,6 +243,7 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
             w[["bu_cd", "yrssn", "sls_sum_id", "sales_week", "sls_qty", "adjst_val", "reason",
                "is_adjusted", "is_peak_week", "is_near_peak"]], on=["bu_cd", "yrssn", "sls_sum_id"])
     from .index_distribution import synthetic_distribution
+    frames["cohort"] = cohort_weeks(w)
     frames["launch"] = launch_weeks(w)
     frames["distribution"] = synthetic_distribution(w)
     return {k: prepare(k, v) for k, v in frames.items()}

@@ -70,6 +70,38 @@ class LogicTest(unittest.TestCase):
                 pd.testing.assert_series_equal(trends[col], expected.reindex(trends.index),
                                                check_names=False, check_dtype=False)
 
+    def test_cohort_keeps_inactive_weeks_and_excludes_never_adjusted(self):
+        weeks = pd.date_range("2025-12-01", periods=3, freq="7D")
+        raw = pd.DataFrame(dict(bu_cd="01", bu_name="UQJP", yrssn="26Sp",
+            sls_sum_id=list("AAABBBCCC"), sales_week=list(weeks)*3,
+            eligible_min_sale_st_date=weeks[0], is_adjusted=[True,False,False,False,False,True]+[False]*3,
+            sls_qty=[100,200,300,400,600,800,900,900,900],
+            adjst_val=[2,1.05,1,1,.95,.8,1,1,1]))
+        other = raw.iloc[:3].assign(yrssn="26Su", is_adjusted=False)
+        data = dd.cohort_weeks(pd.concat([raw, other], ignore_index=True))
+        self.assertTrue(data.loc[data.yrssn == "26Su", "cohort_mean"].isna().all())
+        for axis in ["sales_week", "weeks_from_start"]:
+            part = data[data.yrssn == "26Sp"].dropna(subset=[axis]).sort_values(axis)
+            self.assertEqual(part.cohort_count.tolist(), [2,2,2])
+            self.assertEqual(part.adjusted_count.tolist(), [1,0,1])
+            self.assertEqual(part.cohort_plan_qty_sum.tolist(), [500,800,1100])
+            self.assertAlmostEqual(part.cohort_mean.iloc[1], 1)
+            self.assertAlmostEqual(part.cohort_median.iloc[1], 1)
+            self.assertAlmostEqual(part.cohort_weighted.iloc[1], .975)
+
+    def test_cohort_plots(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        for relative, label in [(False, "図1k"), (True, "図1l")]:
+            fig = plots.page_weekly_trend(self.frames["cohort"], cohort=True, relative=relative)
+            try:
+                fig.canvas.draw()
+                self.assertTrue(fig._suptitle.get_text().startswith(label))
+                self.assertTrue({"N", "n"}.issubset({t.get_text() for t in fig.axes[0].texts}))
+            finally:
+                plt.close(fig)
+
     def test_calendar_median(self):
         w = dd.make_weekly(12)
         keys = ["bu_name", "yrssn", "sales_week"]
