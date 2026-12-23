@@ -279,38 +279,54 @@ def page_adjusted_weeks(weeks_dist):
     return fig
 
 
+def _dept_panels(summary, title, note):
+    """図6a・6bで行の高さと部門の位置をそろえる。"""
+    departments = sorted(summary.dept_cd_name.dropna().unique())
+    height = 1.95 + .46 * max(1, len(departments))
+    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=(A3_LANDSCAPE[0], height), squeeze=False)
+    fig.suptitle(title, fontsize=15, weight="bold", x=.02, y=1-.11/height, ha="left")
+    fig.text(.02, 1-.63/height, note, fontsize=9, color=MUTED)
+    fig.text(.02, .09/height, PRIORITY_NOTE + (" " + FOOTER_EXTRA if FOOTER_EXTRA else ""),
+             fontsize=7, color=MUTED)
+    return fig, axes, departments
+
+
+def _finish_dept(fig):
+    # 横方向は部門名の長さに合わせ、縦方向は見出しと目盛りの余白を固定する。
+    fig.tight_layout(pad=1.2)
+    height = fig.get_figheight()
+    fig.subplots_adjust(top=1-1.32/height, bottom=.63/height, right=.935)
+
+
 def page_dept_direction(summary):
     """図6b: 部門別に、意思入れありの集約の方向の内訳（上方のみ/下方のみ/両方）。全事業合算、部門コード順。"""
-    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=A3_LANDSCAPE, squeeze=False)
-    fig.suptitle("図6b 部門別の意思入れ方向（上方のみ／下方のみ／両方）", fontsize=15, fontweight="bold", x=0.02, ha="left")
-    fig.text(0.02, 0.945, "各行=意思入れあり集約を100%とした構成比（全事業合算）。上方のみ=意思入れあり週がすべて上方、下方のみ=すべて下方、両方=上方・下方の意思入れあり週が両方ある。括弧内は意思入れあり集約数。",
-             fontsize=9, color=MUTED, ha="left")
+    fig, axes, departments = _dept_panels(
+        summary, "図6b 部門別の意思入れ方向（上方のみ／下方のみ／両方）",
+        "全事業合算。各部門の意思入れあり集約数（括弧内）を100%とした構成比。両方は上方・下方の週がともにある集約。該当集約がない行は空欄。")
     parts = [("上方のみ", UP_COLOR), ("下方のみ", DOWN_COLOR), ("両方", "#8a8f98")]
     for ax, ssn in zip(axes[0], rl.SEASONS):
         d = summary[summary.yrssn == ssn].groupby("dept_cd_name")[["adjusted_count", "up_sls_sum_cnt", "down_sls_sum_cnt", "both_sls_sum_cnt"]].sum()
-        d = d[d.adjusted_count > 0].sort_index()
         if d.empty:
             _empty(ax)
             continue
+        d = d.reindex(departments).fillna(0)
         share = pd.DataFrame({"上方のみ": d.up_sls_sum_cnt - d.both_sls_sum_cnt, "下方のみ": d.down_sls_sum_cnt - d.both_sls_sum_cnt,
-                              "両方": d.both_sls_sum_cnt}).div(d.adjusted_count, axis=0)
+                              "両方": d.both_sls_sum_cnt}).div(d.adjusted_count.replace(0, np.nan), axis=0).fillna(0)
         left = np.zeros(len(d))
         for name, color in parts:
-            ax.barh(range(len(d)), share[name], left=left, color=color, label=name)
+            ax.barh(range(len(d)), share[name], height=.68, left=left, color=color, label=name)
             for k, v in enumerate(share[name]):
                 if v >= 0.08:
-                    ax.text(left[k] + v / 2, k, f"{v * 100:.0f}%", ha="center", va="center", fontsize=6, color="white")
+                    ax.text(left[k] + v / 2, k, f"{v * 100:.0f}%", ha="center", va="center", fontsize=7, color="white")
             left += share[name].to_numpy()
-        ax.set_yticks(range(len(d)), [f"{n} ({int(c):,})" for n, c in zip(d.index, d.adjusted_count)], fontsize=6)
-        ax.invert_yaxis()
+        ax.set_yticks(range(len(d)), [f"{n} ({int(c):,})" for n, c in zip(d.index, d.adjusted_count)], fontsize=7)
+        ax.set_ylim(len(d) - .5, -.5)
         ax.set_xlim(0, 1)
         ax.xaxis.set_major_formatter(lambda v, _: f"{v * 100:.0f}%")
         ax.set_title(ssn, fontsize=10, loc="left")
-        bottom, top = ax.get_ylim()
-        ax.set_ylim(bottom, top - .10 * (bottom - top))
-        ax.legend(fontsize=8, ncol=3, loc="upper center", frameon=False)
-
-    _finish(fig)
+        ax.legend(fontsize=8, ncol=3, loc="lower right", bbox_to_anchor=(1, 1),
+                  borderaxespad=0, frameon=False)
+    _finish_dept(fig)
     return fig
 
 
@@ -496,13 +512,12 @@ def _dept_matrix(summary, numerator, denominator, season):
 def page_dept_heatmaps(summary, numerator="adjusted_count", denominator="sls_sum_cnt",
                        title="図6a 部門×事業の意思入れあり集約率", note="意思入れあり集約数 ÷ 集約数"):
     """部門 × 事業。列=シーズンごとのパネル。セルは率と分母。両シーズンで同じ色尺度を使う。"""
-    fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=A3_LANDSCAPE, squeeze=False)
-    fig.suptitle(title, fontsize=15, fontweight="bold", x=0.02, ha="left")
-    fig.text(0.02, 0.945, f"率 = {note}。括弧内は分母（集約数）。分母が小さいセルは率がぶれやすい。色の範囲は両シーズン共通。", fontsize=9, color=MUTED, ha="left")
+    fig, axes, departments = _dept_panels(
+        summary, title, f"率 = {note}。括弧内は分母（集約数）。分母が小さいセルは率がぶれやすい。色の範囲は両シーズン共通。")
     matrices = [_dept_matrix(summary, numerator, denominator, ssn) for ssn in rl.SEASONS]
     vmax = max(.01, *(rate.max().max() for rate, _, _ in matrices))
     for ax, ssn, (rate, _, den) in zip(axes[0], rl.SEASONS, matrices):
-        rate, den = rate.sort_index(), den.sort_index()
+        rate, den = rate.reindex(departments), den.reindex(departments)
         if rate.empty:
             _empty(ax)
             continue
@@ -510,12 +525,17 @@ def page_dept_heatmaps(summary, numerator="adjusted_count", denominator="sls_sum
         ax.imshow(arr, cmap="YlOrRd", aspect="auto", vmin=0, vmax=vmax)
         for (r, c), v in np.ndenumerate(arr):
             if not np.isnan(v):
-                ax.text(c, r, f"{v * 100:.0f}%\n({int(den.iloc[r, c])})", ha="center", va="center", fontsize=6, color=_txt(v, vmax))
-        ax.set_xticks(range(len(rate.columns)), rate.columns)
-        ax.set_yticks(range(len(rate.index)), rate.index, fontsize=6)
+                ax.text(c, r, f"{v * 100:.0f}%\n({int(den.iloc[r, c])})", ha="center", va="center", fontsize=7, color=_txt(v, vmax))
+        ax.set_xticks(range(len(rate.columns)), rate.columns, fontsize=8)
+        ax.set_yticks(range(len(rate.index)), rate.index, fontsize=7)
         ax.set_title(ssn, fontsize=10, loc="left")
-    _finish(fig)
-    _percent_key(fig, axes)
+    _finish_dept(fig)
+    image = next((im for ax in axes.flat for im in ax.images), None)
+    if image is not None:
+        pos = axes[0, -1].get_position()
+        bar = fig.add_axes([pos.x1 + .01, pos.y0, .009, pos.height])
+        ticks = np.linspace(0, vmax, 3 if len(departments) <= 3 else 5)
+        fig.colorbar(image, cax=bar, ticks=ticks, format=lambda v, _: f"{v:.1%}").ax.tick_params(labelsize=7)
     return fig
 
 

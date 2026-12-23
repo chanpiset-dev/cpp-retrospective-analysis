@@ -185,6 +185,30 @@ class LogicTest(unittest.TestCase):
     def setUpClass(cls):
         cls.frames = dd.make_frames(top_n=3, n_per_group=12)
 
+    def test_dept_layout(self):
+        from cpp_report import report_plots as plots
+        import matplotlib.pyplot as plt
+        plots.setup_font()
+        data = self.frames["summary"].copy()
+        first = sorted(data.dept_cd_name.unique())[0]
+        data = data[~((data.dept_cd_name == first) & (data.yrssn == "26Su"))]
+        heights = []
+        for render in (plots.page_dept_heatmaps, plots.page_dept_direction):
+            fig = render(data)
+            try:
+                fig.canvas.draw()
+                heights.append(fig.get_figheight())
+                for ax in fig.axes[:2]:
+                    self.assertEqual(len(ax.get_yticks()), data.dept_cd_name.nunique())
+                    row = ax.bbox.height / fig.dpi / len(ax.get_yticks())
+                    self.assertAlmostEqual(row, .46)
+                    if ax.containers:
+                        self.assertLess(ax.containers[0][0].get_height(), .75)
+                        self.assertLess(ax.get_legend().get_window_extent().y1, fig.bbox.height)
+            finally:
+                plt.close(fig)
+        self.assertEqual(*heights)
+
     def test_panel_keys(self):
         from cpp_report import report_plots as plots
         import matplotlib.pyplot as plt
