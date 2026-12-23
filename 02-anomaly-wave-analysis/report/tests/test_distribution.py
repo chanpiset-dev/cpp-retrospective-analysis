@@ -14,7 +14,7 @@ class DistributionTest(unittest.TestCase):
         from cpp_report import dummy_data, index_distribution
         figs = index_distribution.pages(dummy_data.make_frames()['distribution'], lambda fig: None)
         try:
-            self.assertEqual([f._suptitle.get_text().split()[0] for f in figs], ['図0', '図0a', '図0b'])
+            self.assertEqual([f._suptitle.get_text().split()[0] for f in figs], ['図0a', '図0b', '図0c'])
             self.assertLess(figs[0].number, figs[1].number)
             self.assertLess(figs[1].number, figs[2].number)
         finally:

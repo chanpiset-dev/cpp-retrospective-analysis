@@ -105,22 +105,22 @@ def page_week_heatmaps(frame, category, order, title, cmap, count_note, count_co
 
 
 def page_index_heatmaps(frame, metric="cnt"):
-    """図1（metric="cnt": 集約数の割合）/ 図1q（metric="qty": 補正後計画数量の割合）。"""
+    """図1a（metric="cnt": 集約数の割合）/ 図1b（metric="qty": 補正後計画数量の割合）。"""
     if metric == "qty":
         return page_week_heatmaps(
-            frame, "index_band", rl.BAND_LABELS, "図1q 週 × adjst_val区分：計画数量ベース（事業×シーズン別）", "YlOrRd",
-            "月曜始まりの販売週。0.9は下側、1.1は上側の区分に含む。数量の小さい立ち上がり期に指数が大きい集約は、図1（集約数）より薄く出る。",
+            frame, "index_band", rl.BAND_LABELS, "図1b 週 × adjst_val区分：計画数量ベース（事業×シーズン別）", "YlOrRd",
+            "月曜始まりの販売週。0.9は下側、1.1は上側の区分に含む。数量の小さい立ち上がり期に指数が大きい集約は、図1a（集約数）より薄く出る。",
             count_col="sls_qty_sum", total_col="total_plan_qty_sum", size_label="週の計画数量",
             subtitle_head="セルの数字は、その週の補正後計画数量(sls_qty)合計に占める割合（%）。色は平方根スケール。")
     return page_week_heatmaps(
-        frame, "index_band", rl.BAND_LABELS, "図1 週 × adjst_val区分：集約数ベース（事業×シーズン別）", "YlOrRd",
+        frame, "index_band", rl.BAND_LABELS, "図1a 週 × adjst_val区分：集約数ベース（事業×シーズン別）", "YlOrRd",
         "月曜始まりの販売週。0.9は下側、1.1は上側の区分に含む。")
 
 
 def page_index_adjusted_heatmaps(frame, denominator="all", metric="cnt"):
-    """図1b: 意思入れありの週だけを、週 × adjst_val区分で数える。
+    """図1d: 意思入れありの週だけを、週 × adjst_val区分で数える。
 
-    denominator="all": 分母はその週の全集約（図1と同じ。図1bのセル <= 図1のセル）。
+    denominator="all": 分母はその週の全集約（図1aと同じ。図1dのセル <= 図1aのセル）。
     denominator="adjusted": 分母はその週の意思入れありの集約（意思入れありの中での内訳）。
     """
     order = rl.BAND_LABELS
@@ -128,21 +128,21 @@ def page_index_adjusted_heatmaps(frame, denominator="all", metric="cnt"):
     unit = "計画数量" if qty else "集約"
     if denominator == "all":
         total_col, size_label = ("total_plan_qty_sum", "週の計画数量") if qty else ("total_sls_sum_cnt", "集約数")
-        head = f"色は平方根スケール。セルの数字は、その週の全対象{unit}に占める『意思入れあり』の割合（%）。図1{'q' if qty else ''}と同じ分母なので、同じセル以下になる。"
+        head = f"色は平方根スケール。セルの数字は、その週の全対象{unit}に占める『意思入れあり』の割合（%）。図1{'b' if qty else 'a'}と同じ分母なので、同じセル以下になる。"
     elif denominator == "adjusted":
         total_col, size_label = ("total_adjusted_plan_qty_sum", "週内の意思入れあり数量の最大") if qty else ("total_adjusted_count", "週内の最大意思入れあり数")
         head = f"色は平方根スケール。セルの数字は、その週の『意思入れあり』の{unit}のうち、各区分が占める割合（%）。列の合計が100%。"
     else:
         raise ValueError("denominator は 'all' または 'adjusted'")
     return page_week_heatmaps(
-        frame, "index_band", order, f"図1b{'q' if qty else ''} 週 × adjst_val区分：意思入れありのみ・{'計画数量' if qty else '集約数'}ベース（事業×シーズン別）", "YlOrRd",
+        frame, "index_band", order, f"図1{'e' if qty else 'd'} 週 × adjst_val区分：意思入れありのみ・{'計画数量' if qty else '集約数'}ベース（事業×シーズン別）", "YlOrRd",
         "意思入れあり=計画数量ゼロ、限定・売変、通常範囲(0.9<値<1.1)、同値3週以上連続のいずれにも当たらない週。色の上限は全パネル共通。",
         count_col="adjusted_plan_qty_sum" if qty else "adjusted_count", total_col=total_col, size_label=size_label,
         subtitle_head=head, full_scale=False)
 
 
 def page_index_qty_abs(frame, adjusted_only=False):
-    """図1qa / 図1bqa: 週 × adjst_val区分の実数量(sls_qty合計)。割合ではないので立ち上がり期とピークを比較できる。
+    """図1c / 図1f: 週 × adjst_val区分の実数量(sls_qty合計)。割合ではないので立ち上がり期とピークを比較できる。
 
     セルに数字は書かず、グラデーションバーで読む。色は事業(行)ごとに2シーズン共通、平方根スケール。
     """
@@ -154,7 +154,7 @@ def page_index_qty_abs(frame, adjusted_only=False):
     rows = _rows(frame)
     norms = []
     what = "意思入れありのみ" if adjusted_only else "全集約"
-    fig, axes = _grid(rows, f"図1{'b' if adjusted_only else ''}qa 週 × adjst_val区分：実数量（補正後計画数量 sls_qty 合計・{what}）",
+    fig, axes = _grid(rows, f"図1{'f' if adjusted_only else 'c'} 週 × adjst_val区分：実数量（補正後計画数量 sls_qty 合計・{what}）",
                       "セルの色は各区分の週の計画数量の合計（割合ではない）。色の範囲は事業ごとに2シーズン共通で、右のバーで読む（平方根スケール）。"
                       "立ち上がり期とピークの規模の違いを見るための図。",
                       figsize=(A3_LANDSCAPE[0], max(7.0, 0.30 * len(order) * len(rows) + 1.6)), constrained_layout=False)
@@ -295,7 +295,7 @@ def _offset_data(peak_offset, bu, ssn, xs):
 def page_peak_offset(peak_offset, span=8):
     """最も近いピーク週からの距離別の意思入れ率。分母は全対象集約×週。±2週が近傍。"""
     rows = _rows(peak_offset)
-    fig, axes = _grid(rows, "図4 ピーク周辺の意思入れ率（事業×シーズン別）",
+    fig, axes = _grid(rows, "図4a ピーク周辺の意思入れ率（事業×シーズン別）",
                   "距離別の意思入れ率＝意思入れあり（橙＝上方、青＝下方）÷同じ距離の全対象集約×週。"
                   "計画数量ゼロの週も分母に含む。"
                   f"横軸＝最寄りのピークとの差（週、負＝前）。灰色帯＝±{rl.PEAK_NEAR_WEEKS}週。")
@@ -338,7 +338,7 @@ def page_peak_offset_reason(peak_offset, span=8):
     """図4b: ピークからの距離別の判定区分の内訳（全週が分母、%の積み上げ）。"""
     rows = _rows(peak_offset)
     fig, axes = _grid(rows, "図4b ピーク周辺の判定区分の内訳（事業×シーズン別）",
-                      "【分母=その距離の全週】積み上げ棒=判定区分の構成比（%）。分母は図4と共通。紫は限定・売変、灰色の棒は計画数量ゼロ。"
+                      "【分母=その距離の全週】積み上げ棒=判定区分の構成比（%）。分母は図4aと共通。紫は限定・売変、灰色の棒は計画数量ゼロ。"
                       f"灰色帯=ピーク近傍（±{rl.PEAK_NEAR_WEEKS}週）。")
     xs = np.arange(-span, span + 1)
     for i, bu in enumerate(rows):
@@ -448,7 +448,7 @@ def _dept_matrix(summary, numerator, denominator, season):
 
 
 def page_dept_heatmaps(summary, numerator="adjusted_count", denominator="sls_sum_cnt",
-                       title="図6 部門×事業の意思入れあり集約率", note="意思入れあり集約数 ÷ 集約数"):
+                       title="図6a 部門×事業の意思入れあり集約率", note="意思入れあり集約数 ÷ 集約数"):
     """部門 × 事業。列=シーズンごとのパネル。セルは率と分母、分母が MIN_N 未満は灰色。"""
     fig, axes = plt.subplots(1, len(rl.SEASONS), figsize=A3_LANDSCAPE, squeeze=False)
     fig.suptitle(title, fontsize=15, fontweight="bold", x=0.02, ha="left")
@@ -481,7 +481,7 @@ def page_dept_weekly(dept_reason, min_sls_sum=MIN_N, business=None):
     data = dept_reason if business is None else dept_reason[dept_reason.bu_name == business]
     rates = rl.dept_week_rates(data)
     fig, axes = plt.subplots(len(rl.SEASONS), 1, figsize=A3_LANDSCAPE, squeeze=False)
-    fig.suptitle(f"図7 部門 × 週の意思入れ率（{business or '全事業合算'}）", fontsize=15, fontweight="bold", x=0.02, ha="left")
+    fig.suptitle(f"図7{'b' if business else 'a'} 部門 × 週の意思入れ率（{business or '全事業合算'}）", fontsize=15, fontweight="bold", x=0.02, ha="left")
     fig.text(0.02, 0.945, f"率 = その週の意思入れあり集約数 ÷ 全対象集約数。分母が{min_sls_sum}未満の週は空欄。色は全事業・両シーズン共通（0〜最大）。", fontsize=9, color=MUTED, ha="left")
     rates_ok = rates[rates.sls_sum_cnt >= min_sls_sum]
     vmax = max(0.01, float(scale.loc[scale.sls_sum_cnt >= min_sls_sum, "adjustment_rate"].max()))

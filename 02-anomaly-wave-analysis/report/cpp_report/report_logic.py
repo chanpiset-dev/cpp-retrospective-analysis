@@ -97,13 +97,13 @@ def check_frames(frames):
         got = f.groupby(["bu_cd", "yrssn", "sales_week"])["sls_sum_cnt"].sum()
         tot = f.groupby(["bu_cd", "yrssn", "sales_week"])["total_sls_sum_cnt"].first()
         checks[f"{key}: セル合計=週の集約数"] = bool((got == tot).all())
-    checks["図1b: 意思入れありの集約数 <= 集約数"] = bool((frames["index_band"].adjusted_count <= frames["index_band"].sls_sum_cnt).all())
+    checks["図1d: 意思入れありの集約数 <= 集約数"] = bool((frames["index_band"].adjusted_count <= frames["index_band"].sls_sum_cnt).all())
     ib = frames["index_band"]
-    checks["図1q: 数量のセル合計=週の数量"] = bool(np.allclose(
+    checks["図1b: 数量のセル合計=週の数量"] = bool(np.allclose(
         ib.groupby(["bu_cd", "yrssn", "sales_week"])["sls_qty_sum"].sum(),
         ib.groupby(["bu_cd", "yrssn", "sales_week"])["total_plan_qty_sum"].first()))
-    checks["図1bq: 意思入れありの数量 <= 数量"] = bool((ib.adjusted_plan_qty_sum <= ib.sls_qty_sum + 1e-6).all())
-    checks["図1と図2の週の集約数が一致"] = bool(
+    checks["図1e: 意思入れありの数量 <= 数量"] = bool((ib.adjusted_plan_qty_sum <= ib.sls_qty_sum + 1e-6).all())
+    checks["図1aと図2の週の集約数が一致"] = bool(
         frames["index_band"].groupby(["bu_cd", "yrssn", "sales_week"])["total_sls_sum_cnt"].first()
         .equals(frames["reason"].groupby(["bu_cd", "yrssn", "sales_week"])["total_sls_sum_cnt"].first())
     )
@@ -111,7 +111,7 @@ def check_frames(frames):
     checks["意思入れあり集約数 <= 集約数"] = bool((s.adjusted_count <= s.sls_sum_cnt).all())
     checks["ピーク近傍の意思入れあり <= 意思入れあり"] = bool((s.adjusted_near_peak_sls_sum_cnt <= s.adjusted_count).all())
     checks["事業×シーズンが想定内"] = bool(set(s.yrssn) <= set(SEASONS))
-    checks["意思入れありの方向別件数 = 意思入れあり週数(図4)"] = bool(
+    checks["意思入れありの方向別件数 = 意思入れあり週数(図4a)"] = bool(
         (frames["peak_offset"][["adjusted_up_cnt", "adjusted_down_cnt"]].sum(axis=1)
          == frames["peak_offset"].adjusted_week_count).all()
     )
@@ -127,10 +127,10 @@ def check_frames(frames):
     bins = frames["distribution"]
     keys = ["bu_cd", "yrssn"]
     for col in ("plan_week_count", "adjusted_week_count"):
-        checks[f"図0と表Fの {col} が一致"] = bool(
+        checks[f"図0aと表Fの {col} が一致"] = bool(
             bins.groupby(keys)[col].sum().eq(s.groupby(keys)[col].sum()).all())
-    checks["図0の時期別件数"] = bool((bins.pre_count + bins.early_count + bins.later_count == bins.adjusted_week_count).all())
-    checks["図0の区分が有効"] = bool(bins.bin_id.isin(range(len(dist.BINS))).all())
+    checks["図0bの時期別件数"] = bool((bins.pre_count + bins.early_count + bins.later_count == bins.adjusted_week_count).all())
+    checks["図0aの区分が有効"] = bool(bins.bin_id.isin(range(len(dist.BINS))).all())
     return checks
 
 
@@ -143,7 +143,7 @@ def bu_list(frame):
 def with_total_ratio(frame, category, order, count_col="sls_sum_cnt", total_col="total_sls_sum_cnt"):
     """週×区分の比率。事業ごと＋全事業（件数を合算してから割合を出す）。
 
-    count_col / total_col で分子・分母の列を選ぶ（図1bは adjusted_count）。
+    count_col / total_col で分子・分母の列を選ぶ（図1dは adjusted_count）。
     戻り値の列: bu_name, yrssn, sales_week, category, sls_sum_cnt, total_sls_sum_cnt, ratio
     """
     f = frame[["bu_name", "yrssn", "sales_week", category, count_col, total_col]].rename(

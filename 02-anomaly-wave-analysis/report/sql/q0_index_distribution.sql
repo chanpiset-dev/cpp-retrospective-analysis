@@ -1,4 +1,4 @@
--- 図0・0b。母集団は期間計画数量が正の販売集約。明細は転送しない。
+-- 図0a〜0c。母集団は期間計画数量が正の販売集約。明細は転送しない。
 WITH dated AS (
   SELECT bu_cd, bu_name, yrssn, sls_sum_id, sales_week, adjst_val, sls_qty, is_adjusted,
     DATE_TRUNC(eligible_min_sale_st_date, WEEK(MONDAY)) AS start_week

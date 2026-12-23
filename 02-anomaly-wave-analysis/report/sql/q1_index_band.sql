@@ -1,7 +1,7 @@
 -- 指数区分は中間テーブルで統一。欠損時は誤った区分や方向を表示せず再確認する。
--- 図1/図1b: 事業 × シーズン × 週 × adjst_val区分の販売集約数（0件のセルも出力）
--- adjusted_count: 判定区分が「意思入れあり」の集約数（図1b用）
--- *_sls_qty_sum: 補正後計画数量(sls_qty)の合計。数量ベースの割合（図1q/1bq）用。
+-- 図1a〜1f: 事業 × シーズン × 週 × adjst_val区分の販売集約数（0件のセルも出力）
+-- adjusted_count: 判定区分が「意思入れあり」の集約数（図1d用）
+-- *_sls_qty_sum: 補正後計画数量(sls_qty)の合計。数量ベースの割合（図1b/1e）用。
 WITH base AS (
   SELECT
     bu_cd, bu_name, yrssn, sales_week, sls_sum_id, is_adjusted, sls_qty,

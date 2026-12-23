@@ -1,4 +1,4 @@
-"""図0の区分は q0_index_distribution.sql と同じ順。各セルの単位は集約×週。"""
+"""図0aの区分は q0_index_distribution.sql と同じ順。各セルの単位は集約×週。"""
 import numpy as np
 import pandas as pd
 from matplotlib import pyplot as plt
@@ -67,7 +67,7 @@ def _overview(data):
 
 def pages(data, finish):
     fig, axes = plt.subplots(2, 2, figsize=(17, 10))
-    fig.suptitle("図0　意思入れ指数の分布　｜　集約×週の件数", x=.025, ha="left", fontsize=17)
+    fig.suptitle("図0a　意思入れ指数の分布　｜　集約×週の件数", x=.025, ha="left", fontsize=17)
     fig.text(.025, .926, "n は各パネルの総件数。右は左のうち意思入れありの件数。同じ集約でも週ごとに1件と数える。色は件数の対数スケール。空欄は0件。区間の [ ] は境界を含み、( ) は含まない。全対象には計画数量ゼロや限定・売変も含む。", fontsize=10)
     norm = LogNorm(1, max(2, data.groupby(["yrssn","bin_id"]).plan_week_count.sum().max()))
     for i, ss in enumerate(["26Sp", "26Su"]):
@@ -94,7 +94,7 @@ def pages(data, finish):
     fig.subplots_adjust(top=.86, bottom=.105, hspace=.57)
     tail = tail_page(data)  # Notebookの表示順とPDFの保存順をそろえる
     detail = plt.figure(figsize=(17, 9))
-    detail.suptitle("図0b　販売初期と5週目以降の比較　｜　意思入れの方向と極端な指数", x=.025, ha="left", fontsize=17)
+    detail.suptitle("図0c　販売初期と5週目以降の比較　｜　意思入れの方向と極端な指数", x=.025, ha="left", fontsize=17)
     detail.text(.025,.907,"初期は、条件を満たす単品のうち最も早い販売開始日を含む週（月曜始まり）から4週間。以降は5週目から評価期間の末まで。", fontsize=11)
     detail.text(.025,.864,"「最大」「1,000以上」は販売開始前も含む評価期間全体の指数の最大値と1,000以上の件数。「あり」は意思入れありと判定した販売集約×週に限る。", fontsize=10)
     detail.text(.025,.823,"初期・以降の n は各期間の「あり」の件数。同じ集約でも3週なら3件。各割合は条件に該当する件数を同じ期間の n で割る。— は n が0件。", fontsize=10)
@@ -139,7 +139,7 @@ def tail_page(data):
     stats = tail_summary(data)
     fig, axes = plt.subplots(1, 2, figsize=(17, 9))
     fig.subplots_adjust(left=.065, right=.985, top=.78, bottom=.14, wspace=.18)
-    fig.suptitle("図0a　高い指数はどれくらいあるか", x=.025, ha="left", fontsize=18)
+    fig.suptitle("図0b　高い指数はどれくらいあるか", x=.025, ha="left", fontsize=18)
     fig.text(.025, .90, "各セルは該当件数（該当件数 ÷ 同じ行の分母）。単位は販売集約×週。例として指数120は5以上・10以上・100以上の各列に入るため、列は足し合わせない。", fontsize=11)
     fig.text(.025, .855, "「全体」は計画数量ゼロ・限定・売変も含む。「あり」はそのうち意思入れありの件数。下の3行は「あり」を販売開始週より前、初期4週間、5週目以降に分けた内訳。", fontsize=10)
     for ax, ss in zip(axes, ["26Sp","26Su"]):
