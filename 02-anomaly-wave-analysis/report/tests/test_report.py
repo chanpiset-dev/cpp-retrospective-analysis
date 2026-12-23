@@ -86,6 +86,9 @@ class LogicTest(unittest.TestCase):
                 left, right = fig.axes[0], fig.axes[-1]
                 self.assertEqual(right.get_yscale(), "symlog")
                 self.assertGreaterEqual(right.get_ylim()[1], 3000 if adjusted else 2300)
+                labels = [tick.get_text() for tick in right.get_yticklabels()]
+                self.assertEqual(labels[:6], ["0", "1", "10", "100", "1,000", "10,000"])
+                self.assertEqual(left.get_yscale(), "linear")
                 self.assertEqual(len(right.get_legend().texts), 3)
                 self.assertEqual(left.lines[0].get_ydata()[-1], 20 if adjusted else 120)
                 self.assertEqual(right.lines[-2].get_ydata()[-1], 3000 if adjusted else 2300)

@@ -551,13 +551,22 @@ def page_weekly_trend(weekly, *, adjusted_only=False):
             # 凡例の余白は対数目盛でも描画上の高さで確保する。
             if high > 5 and low == 0:
                 right.set_yscale("symlog", linthresh=1)
-                caption.append("右軸は1超を対数表示")
+                caption.append("右軸は1超が対数目盛（数値は元の指数）")
             else:
                 right.yaxis.set_major_locator(MaxNLocator(5))
             scale = right.yaxis.get_transform()
             a, b = scale.transform([low, high])
             right.set_ylim(low, scale.inverted().transform([b + .32 * (b - a)])[0])
-            right.yaxis.set_major_formatter(StrMethodFormatter("{x:,.4g}"))
+            if right.get_yscale() == "symlog":
+                # 軸のみ変換し、目盛りは 10^4 や 1e+04 ではなく 10,000 と表示。
+                top = right.get_ylim()[1]
+                ticks = [0, 1] + [10**k for k in range(1, int(np.log10(top)) + 1)]
+                if high < 10:
+                    ticks.insert(2, 5)
+                right.set_yticks(ticks)
+                right.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+            else:
+                right.yaxis.set_major_formatter(StrMethodFormatter("{x:,.4g}"))
             right.legend(handles=[volume, simple, weighted], loc="upper center", ncol=3,
                          fontsize=8, frameon=False, columnspacing=1.4, borderaxespad=.25)
             ax.set_title("    ".join(caption), loc="left", fontsize=10)
