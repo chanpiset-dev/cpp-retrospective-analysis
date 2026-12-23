@@ -60,8 +60,8 @@ def _overview(data):
         rows.append([ss, bu, maximum("max_index"), maximum("adjusted_max"),
                      f"{g.loc[g.bin_id >= 13, 'plan_week_count'].sum():,}",
                      f"{g.loc[g.bin_id >= 13, 'adjusted_week_count'].sum():,}",
-                     f"{g.early_count.sum():,}", low("early_count"), share("early_count", 8), share("early_count", 10),
-                     f"{g.later_count.sum():,}", low("later_count"), share("later_count", 8), share("later_count", 10)])
+                     f"{g.early_count.sum():,}", low("early_count"), share("early_count", 6), share("early_count", 8), share("early_count", 10),
+                     f"{g.later_count.sum():,}", low("later_count"), share("later_count", 6), share("later_count", 8), share("later_count", 10)])
     return rows
 
 
@@ -93,24 +93,29 @@ def pages(data, finish):
     finish(fig)
     fig.subplots_adjust(top=.86, bottom=.105, hspace=.57)
     detail = plt.figure(figsize=(17, 9))
-    detail.suptitle("図0b　極端な指数と立ち上がり期の比較", x=.025, ha="left", fontsize=17)
-    detail.text(.025,.902,"初期＝条件を満たす単品の最早販売開始週から4週間。以降＝5週目以降。各期間の分母 n は意思入れありの集約×週数。",fontsize=11)
-    detail.text(.025,.856,"最大値と1,000以上の件数は評価期間全体。割合は各期間で指数が各条件を満たす比率。— は対象なし。",fontsize=10)
-    ax = detail.add_axes([.025,.16,.95,.64])
+    detail.suptitle("図0b　販売初期と5週目以降の比較　｜　意思入れの方向と極端な指数", x=.025, ha="left", fontsize=17)
+    detail.text(.025,.907,"初期は、条件を満たす単品のうち最も早い販売開始日を含む週（月曜始まり）から4週間。以降は5週目から評価期間の末まで。", fontsize=11)
+    detail.text(.025,.864,"「最大」「1,000以上」は販売開始前も含む評価期間全体の指数の最大値と1,000以上の件数。「あり」は意思入れありと判定した販売集約×週に限る。", fontsize=10)
+    detail.text(.025,.823,"初期・以降の n は各期間の「あり」の件数。同じ集約でも3週なら3件。各割合は条件に該当する件数を同じ期間の n で割る。— は n が0件。", fontsize=10)
+    ax = detail.add_axes([.025,.195,.95,.59])
     ax.axis("off")
-    headers = ["シーズン","事業","最大\n全対象","最大\nあり","千以上\n全対象","千以上\nあり",
-               "初期 n","初期\n0.9以下","初期\n5以上","初期\n100以上","以降 n","以降\n0.9以下","以降\n5以上","以降\n100以上"]
+    headers = ["シーズン","事業","最大\n全対象","最大\nあり","1,000以上\n全対象","1,000以上\nあり",
+               "初期 n","初期\n0.9以下","初期\n1.1以上","初期\n5以上","初期\n100以上","以降 n","以降\n0.9以下","以降\n1.1以上","以降\n5以上","以降\n100以上"]
     table = ax.table(cellText=_overview(data), colLabels=headers, cellLoc="center", bbox=[0,0,1,1])
     table.auto_set_font_size(False)
     table.set_fontsize(10)
     for (r,c), cell in table.get_celld().items():
         cell.set_edgecolor("white")
-        cell.set_facecolor(("#223e55" if c < 6 else "#025e65" if c < 10 else "#455479") if r == 0
-                           else ("#edf2f6" if c < 6 else "#e0f3f0" if c < 10 else "#e9edf8"))
+        cell.set_facecolor(("#223e55" if c < 6 else "#025e65" if c < 11 else "#455479") if r == 0
+                           else ("#edf2f6" if c < 6 else "#e0f3f0" if c < 11 else "#e9edf8"))
         if r == 0:
             cell.get_text().set_color("white")
             cell.set_height(cell.get_height()*1.55)
-    detail.text(.025,.083,"開始前の週は初期・以降に含めない。指数の算出式は未確認のため、数量の変化率として解釈しない。",fontsize=10)
+    detail.text(.025,.141,"方向の見方", fontsize=11, weight="bold", color="#025e65")
+    detail.text(.12,.141,"通常範囲は 0.9 < 指数 < 1.1。「あり」のうち0.9以下を下方、1.1以上を上方と分類する。両者の合計は丸め前で100%。", fontsize=10)
+    detail.text(.025,.097,"重複に注意", fontsize=11, weight="bold", color="#025e65")
+    detail.text(.12,.097,"5以上と100以上も分母は同じ n。例えば指数120の1件は、1.1以上・5以上・100以上のすべてに含まれるため、これらの割合は足し合わせない。", fontsize=10)
+    detail.text(.025,.043,"指数の算出式は未確認。指数1.1から計画数量が10%増えたとは判断できない。", fontsize=10, color="#475a69")
     return [fig, tail_page(data), detail]
 
 

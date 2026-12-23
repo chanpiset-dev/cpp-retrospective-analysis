@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from cpp_report.index_distribution import tail_summary, export_bins, synthetic_distribution
+from cpp_report.index_distribution import _overview, tail_summary, export_bins, synthetic_distribution
 
 
 class DistributionTest(unittest.TestCase):
@@ -39,3 +39,13 @@ class DistributionTest(unittest.TestCase):
         t = tail_summary(synthetic_distribution(w)).set_index("population")
         self.assertEqual(t.loc[["pre_count","early_count","later_count"], "n"].tolist(), [1,4,1])
         self.assertEqual(t.loc["pre_count", "pct_ge_1000"], 100)
+
+    def test_overview_includes_both_boundaries(self):
+        w = pd.DataFrame(dict(bu_cd="01", bu_name="UQJP", yrssn="26Su", sls_sum_id="A",
+                              sales_week=pd.date_range("2025-12-01", periods=6, freq="7D"),
+                              eligible_min_sale_st_date=pd.Timestamp("2025-12-01"),
+                              sls_qty=12, adjst_val=[.9, 1.1, 5, 100, .9, 1.1], is_adjusted=True))
+        row = _overview(synthetic_distribution(w))[0]
+        self.assertEqual(row[6:11], ["4", "25.0%", "75.0%", "50.0%", "25.0%"])
+        self.assertEqual(row[11:], ["2", "50.0%", "50.0%", "0.0%", "0.0%"])
+        self.assertEqual(_overview(synthetic_distribution(w.iloc[:4]))[0][11:], ["0", "—", "—", "—", "—"])
