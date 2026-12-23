@@ -9,6 +9,18 @@ from cpp_report.index_distribution import _overview, tail_summary, export_bins, 
 
 
 class DistributionTest(unittest.TestCase):
+    def test_notebook_and_pdf_order(self):
+        import matplotlib.pyplot as plt
+        from cpp_report import dummy_data, index_distribution
+        figs = index_distribution.pages(dummy_data.make_frames()['distribution'], lambda fig: None)
+        try:
+            self.assertEqual([f._suptitle.get_text().split()[0] for f in figs], ['図0', '図0a', '図0b'])
+            self.assertLess(figs[0].number, figs[1].number)
+            self.assertLess(figs[1].number, figs[2].number)
+        finally:
+            for fig in figs:
+                plt.close(fig)
+
     def test_boundaries_and_tail(self):
         values = [-1, 0, .5, .9, .95, 1, 1.01, 1.1, 2, 5, 10, 50, 100, 500, 1000, 2000, 5000, 10000, 12345]
         w = pd.DataFrame(dict(bu_cd="01", bu_name="UQJP", yrssn="26Su", sls_sum_id="A",

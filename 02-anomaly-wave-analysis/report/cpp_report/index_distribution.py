@@ -68,7 +68,7 @@ def _overview(data):
 def pages(data, finish):
     fig, axes = plt.subplots(2, 2, figsize=(17, 10))
     fig.suptitle("図0　意思入れ指数の分布　｜　集約×週の件数", x=.025, ha="left", fontsize=17)
-    fig.text(.025, .926, "色は件数の対数スケール。空欄は0件。区間の [ ] は境界を含み、( ) は含まない。全対象には計画数量ゼロや限定・売変も含む。", fontsize=10)
+    fig.text(.025, .926, "n は各パネルの総件数。右は左のうち意思入れありの件数。同じ集約でも週ごとに1件と数える。色は件数の対数スケール。空欄は0件。区間の [ ] は境界を含み、( ) は含まない。全対象には計画数量ゼロや限定・売変も含む。", fontsize=10)
     norm = LogNorm(1, max(2, data.groupby(["yrssn","bin_id"]).plan_week_count.sum().max()))
     for i, ss in enumerate(["26Sp", "26Su"]):
         part = data[data.yrssn == ss]
@@ -92,6 +92,7 @@ def pages(data, finish):
             ax.axhline(len(m)-1.5,color="#60798d",lw=.8)
     finish(fig)
     fig.subplots_adjust(top=.86, bottom=.105, hspace=.57)
+    tail = tail_page(data)  # Notebookの表示順とPDFの保存順をそろえる
     detail = plt.figure(figsize=(17, 9))
     detail.suptitle("図0b　販売初期と5週目以降の比較　｜　意思入れの方向と極端な指数", x=.025, ha="left", fontsize=17)
     detail.text(.025,.907,"初期は、条件を満たす単品のうち最も早い販売開始日を含む週（月曜始まり）から4週間。以降は5週目から評価期間の末まで。", fontsize=11)
@@ -116,7 +117,7 @@ def pages(data, finish):
     detail.text(.025,.097,"重複に注意", fontsize=11, weight="bold", color="#025e65")
     detail.text(.12,.097,"5以上と100以上も分母は同じ n。例えば指数120の1件は、1.1以上・5以上・100以上のすべてに含まれるため、これらの割合は足し合わせない。", fontsize=10)
     detail.text(.025,.043,"指数の算出式は未確認。指数1.1から計画数量が10%増えたとは判断できない。", fontsize=10, color="#475a69")
-    return [fig, tail_page(data), detail]
+    return [fig, tail, detail]
 
 
 def tail_summary(data):
@@ -139,8 +140,8 @@ def tail_page(data):
     fig, axes = plt.subplots(1, 2, figsize=(17, 9))
     fig.subplots_adjust(left=.065, right=.985, top=.78, bottom=.14, wspace=.18)
     fig.suptitle("図0a　高い指数はどれくらいあるか", x=.025, ha="left", fontsize=18)
-    fig.text(.025, .90, "各セルは件数と行内割合。単位は集約×週。右側のしきい値を満たす週は左側にも含むため、列同士は加算しない。", fontsize=11)
-    fig.text(.025, .855, "全体は計画数量ゼロ・限定・売変も含む。開始前・初期・以降は意思入れありのみ。初期は対象単品の最早販売開始週から4週間。", fontsize=10)
+    fig.text(.025, .90, "各セルは該当件数（該当件数 ÷ 同じ行の分母）。単位は販売集約×週。例として指数120は5以上・10以上・100以上の各列に入るため、列は足し合わせない。", fontsize=11)
+    fig.text(.025, .855, "「全体」は計画数量ゼロ・限定・売変も含む。「あり」はそのうち意思入れありの件数。下の3行は「あり」を販売開始週より前、初期4週間、5週目以降に分けた内訳。", fontsize=10)
     for ax, ss in zip(axes, ["26Sp","26Su"]):
         ax.axis("off")
         ax.set_title(ss, loc="left", fontsize=14)
@@ -167,5 +168,5 @@ def tail_page(data):
                                "#ebf2f6" if (i-1)//5 % 2 == 0 else "#f4f6f8")
             if not i:
                 cell.get_text().set_color("white")
-    fig.text(.025,.062,"— は対象週なし。高指数は数量の増加倍率を意味するとは限らない。事業別の比較では分母の大きさも確認する。", fontsize=10)
+    fig.text(.025,.062,"販売開始週は条件を満たす単品の最も早い販売開始日を含む週（月曜始まり）。— は分母が0件。指数から計画数量の増加倍率は判断できない。", fontsize=10)
     return fig
