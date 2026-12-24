@@ -44,23 +44,23 @@ usage_agg AS (
         if_mt_oprn_date,
 
         -- 個数ベース
-        COUNT(*)                                  AS total_count,                -- 全対象集約数
-        COUNTIF(NOT is_adjusted)                  AS unadjusted_count,           -- 意思入れなし集約数
-        COUNTIF(has_order)                        AS ordered_count,              -- 発注あり集約数
-        COUNTIF(has_order AND NOT is_adjusted)    AS ordered_unadjusted_count,   -- 発注あり・意思入れなし集約数
+        COUNT(*) AS total_count,                -- 全対象集約数
+        COUNTIF(NOT is_adjusted) AS unadjusted_count,           -- 意思入れなし集約数
+        COUNTIF(has_order) AS ordered_count,              -- 発注あり集約数
+        COUNTIF(has_order AND NOT is_adjusted) AS ordered_unadjusted_count,   -- 発注あり・意思入れなし集約数
 
         -- 数量ベース（全体・発注ありとも計画数量を使用）
-        SUM(plan_qty)                            AS total_plan_qty,             -- 全計画数量
-        SUM(IF(NOT is_adjusted, plan_qty, 0))    AS unadjusted_plan_qty,        -- 意思入れなし計画数量
-        SUM(IF(has_order, plan_qty, 0))          AS ordered_plan_qty,           -- 発注あり計画数量
+        SUM(plan_qty) AS total_plan_qty,             -- 全計画数量
+        SUM(IF(NOT is_adjusted, plan_qty, 0)) AS unadjusted_plan_qty,        -- 意思入れなし計画数量
+        SUM(IF(has_order, plan_qty, 0)) AS ordered_plan_qty,           -- 発注あり計画数量
         SUM(IF(has_order AND NOT is_adjusted, plan_qty, 0))
-                                                 AS ordered_unadjusted_plan_qty, -- 発注あり・意思入れなし計画数量
+            AS ordered_unadjusted_plan_qty, -- 発注あり・意思入れなし計画数量
 
         -- 4分類の個数（積み上げグラフ用）
-        COUNTIF(NOT is_adjusted AND has_order)     AS unadjusted_ordered_count,    -- 意思入れなし・発注あり
+        COUNTIF(NOT is_adjusted AND has_order) AS unadjusted_ordered_count,    -- 意思入れなし・発注あり
         COUNTIF(NOT is_adjusted AND NOT has_order) AS unadjusted_unordered_count,  -- 意思入れなし・発注なし
-        COUNTIF(is_adjusted AND has_order)         AS adjusted_ordered_count,      -- 意思入れあり・発注あり
-        COUNTIF(is_adjusted AND NOT has_order)     AS adjusted_unordered_count,    -- 意思入れあり・発注なし
+        COUNTIF(is_adjusted AND has_order) AS adjusted_ordered_count,      -- 意思入れあり・発注あり
+        COUNTIF(is_adjusted AND NOT has_order) AS adjusted_unordered_count,    -- 意思入れあり・発注なし
 
         -- 4分類の計画数量（積み上げグラフ用）
         SUM(IF(NOT is_adjusted AND has_order, plan_qty, 0))

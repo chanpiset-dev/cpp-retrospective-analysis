@@ -34,21 +34,21 @@ sku_bridge AS (
 -- ============================================================
 
 item_master AS (
-  SELECT
-    bu_cd,            -- 事業コード
-    brand_cd,         -- ブランドコード
-    cntry_cd,         -- 国コード
-    itm_cd,           -- 単品コード
-    dsply_clr_cd,     -- 色コード
-    dsply_sz_cd,      -- サイズコード
-    dsply_le_cd,      -- レングスコード
-    ms.yr_cd,         -- 年コード
-    ms.ssn_cd,        -- シーズンコード
-    CONCAT(ma.display_department_cd,': ',ma.display_department_name) dept_cd_name,  -- 部門（コード: 名称）
-  FROM `fr-prd-age-cmn.ingr_master.master_sku` AS ms
-  INNER JOIN `fr-prd-age-cmn.ingr_master.master_attributes_item` AS ma
-  USING (brand_cd,itm_cd)
-  WHERE
+    SELECT
+        bu_cd,            -- 事業コード
+        brand_cd,         -- ブランドコード
+        cntry_cd,         -- 国コード
+        itm_cd,           -- 単品コード
+        dsply_clr_cd,     -- 色コード
+        dsply_sz_cd,      -- サイズコード
+        dsply_le_cd,      -- レングスコード
+        ms.yr_cd,         -- 年コード
+        ms.ssn_cd,        -- シーズンコード
+        CONCAT(ma.display_department_cd, ': ', ma.display_department_name) dept_cd_name,  -- 部門（コード: 名称）
+    FROM `fr-prd-age-cmn.ingr_master.master_sku` AS ms
+    INNER JOIN `fr-prd-age-cmn.ingr_master.master_attributes_item` AS ma
+        USING (brand_cd, itm_cd)
+    WHERE
         ms.yr_cd = 2026
         AND ms.ssn_cd IN ('1', '2')
 ),
@@ -65,13 +65,13 @@ target_sls_sum AS (
         br.bu_cd,        -- 事業コード
         br.sls_sum_id,   -- 販売集約ID
         CONCAT(
-          RIGHT(CAST(itm.yr_cd AS STRING),2),
-          CASE
-            WHEN itm.ssn_cd='1' THEN 'Sp'
-            WHEN itm.ssn_cd='2' THEN 'Su'
-            WHEN itm.ssn_cd='3' THEN 'Fa'
-            WHEN itm.ssn_cd='4' THEN 'Wi'
-          END
+            RIGHT(CAST(itm.yr_cd AS STRING), 2),
+            CASE
+                WHEN itm.ssn_cd = '1' THEN 'Sp'
+                WHEN itm.ssn_cd = '2' THEN 'Su'
+                WHEN itm.ssn_cd = '3' THEN 'Fa'
+                WHEN itm.ssn_cd = '4' THEN 'Wi'
+            END
         ) AS yrssn,      -- 年シーズン
         itm.dept_cd_name, -- 部門
         COUNT(DISTINCT CONCAT(
@@ -90,9 +90,9 @@ target_sls_sum AS (
         itm.dept_cd_name
     -- SKU数が最多の行を採用。同数時はyrssn降順（暫定ルール）。
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY br.bu_cd, br.sls_sum_id
-        ORDER BY sku_count DESC, yrssn DESC, itm.dept_cd_name
-    ) = 1
+            PARTITION BY br.bu_cd, br.sls_sum_id
+            ORDER BY sku_count DESC, yrssn DESC, itm.dept_cd_name
+        ) = 1
 ),
 
 -- ============================================================
@@ -120,6 +120,7 @@ plan_filtered AS (
         USING (bu_cd, sls_sum_id)
     WHERE frst_dy_of_wk >= if_mt_oprn_date -- 計画断面以降の期間を絞る
 ),
+
 -- ============================================================
 -- 05. 前週情報の付与（plan_lag）
 -- 目的：同一指数の連続判定に必要な前週情報を取得する。
@@ -138,7 +139,7 @@ plan_lag AS (
         mkdn_rtio,
         yrssn,
         dept_cd_name,
-        LAG(adjst_val) OVER w     AS prev_adjst_val,     -- 前行の指数
+        LAG(adjst_val) OVER w AS prev_adjst_val,     -- 前行の指数
         LAG(frst_dy_of_wk) OVER w AS prev_week           -- 前行の販売週
     FROM
         plan_filtered
@@ -277,15 +278,15 @@ plan_agg AS (
         sls_sum_id,
         if_mt_oprn_date,
 
-        COUNT(*)                      AS plan_week_count,        -- 対象週数
-        COUNTIF(is_adjusted)            AS adjusted_week_count,    -- 意思入れあり週数
-        COUNTIF(NOT is_adjusted)        AS unadjusted_week_count,  -- 意思入れなし週数
+        COUNT(*) AS plan_week_count,        -- 対象週数
+        COUNTIF(is_adjusted) AS adjusted_week_count,    -- 意思入れあり週数
+        COUNTIF(NOT is_adjusted) AS unadjusted_week_count,  -- 意思入れなし週数
         SAFE_DIVIDE(
             COUNTIF(is_adjusted),
             COUNT(*)
-        )                             AS adjustment_rate,        -- 意思入れ率
-        LOGICAL_OR(is_adjusted)         AS is_adjusted,              -- 断面の意思入れあり
-        SUM(sls_qty)                  AS plan_qty,                -- 計画数量合計
+        ) AS adjustment_rate,        -- 意思入れ率
+        LOGICAL_OR(is_adjusted) AS is_adjusted,              -- 断面の意思入れあり
+        SUM(sls_qty) AS plan_qty,                -- 計画数量合計
         -- 属性情報（target_sls_sumで販売集約ごとに一意のため、MAXは値を変えない）
         MAX(yrssn) AS yrssn,
         MAX(dept_cd_name) AS dept_cd_name,
@@ -296,6 +297,7 @@ plan_agg AS (
         sls_sum_id,
         if_mt_oprn_date
 ),
+
 -- ============================================================
 -- 10. SKU別発注明細（order_lines）
 -- 目的：有効な発注明細を26SS対象SKUに限定し、作成日・作成週を付与する。
@@ -334,14 +336,14 @@ order_lines AS (
         USING (lgth_cd, itm_brnd_cd)
     -- 26SS対象SKUに限定
     INNER JOIN
-      item_master AS item
-      ON
-        oh.itm_brnd_cd = item.brand_cd
-        AND oh.bu_cd = item.bu_cd
-        AND oh.itm_cd = item.itm_cd
-        AND cl.cl_shrt_cd = item.dsply_clr_cd
-        AND sz.sz_shrt_cd = item.dsply_sz_cd
-        AND le.lgth_shrt_cd = item.dsply_le_cd
+        item_master AS item
+        ON
+            oh.itm_brnd_cd = item.brand_cd
+            AND oh.bu_cd = item.bu_cd
+            AND oh.itm_cd = item.itm_cd
+            AND cl.cl_shrt_cd = item.dsply_clr_cd
+            AND sz.sz_shrt_cd = item.dsply_sz_cd
+            AND le.lgth_shrt_cd = item.dsply_le_cd
     WHERE
         oh.del_flg_src_tbl = '0'          -- 削除済みヘッダーを除外
         AND oc.del_flg_src_tbl = '0'      -- 削除済み明細を除外
@@ -361,6 +363,7 @@ order_lines AS (
         )
         AND oc.ord_qty_pcs > 0            -- 正の発注数量のみ
 ),
+
 -- ============================================================
 -- 11. 販売集約への変換（order_mapped）
 -- 目的：SKU対応（sku_bridge）から発注明細に販売集約IDを付与する。
@@ -385,11 +388,11 @@ order_mapped AS (
         order_lines AS orders
     INNER JOIN
         sku_bridge AS bridge
-        ON  orders.bu_cd = bridge.bu_cd
-        AND orders.itm_cd = bridge.itm_cd
-        AND orders.dsply_clr_cd = bridge.dsply_clr_cd
-        AND orders.dsply_sz_cd = bridge.dsply_sz_cd
-        AND orders.dsply_le_cd = bridge.dsply_le_cd
+        ON orders.bu_cd = bridge.bu_cd
+            AND orders.itm_cd = bridge.itm_cd
+            AND orders.dsply_clr_cd = bridge.dsply_clr_cd
+            AND orders.dsply_sz_cd = bridge.dsply_sz_cd
+            AND orders.dsply_le_cd = bridge.dsply_le_cd
 ),
 
 -- ============================================================
@@ -432,7 +435,7 @@ order_agg AS (
         sls_sum_id,
         order_week,
 
-        SUM(sku_order_qty)          AS order_qty,          -- 発注数量合計
+        SUM(sku_order_qty) AS order_qty,          -- 発注数量合計
         -- COUNTIF(sku_order_qty > 0)  AS ordered_sku_count,  -- 正数量のSKU数
         COUNTIF(sku_order_qty > 0) > 0 AS has_order         -- 発注ありフラグ
     FROM
@@ -472,16 +475,16 @@ usage_panel AS (
         plan.plan_qty, -- 計画数量
 
         -- 発注側
-        COALESCE(orders.order_qty, 0)         AS order_qty, -- 発注数量
+        COALESCE(orders.order_qty, 0) AS order_qty, -- 発注数量
         -- COALESCE(orders.ordered_sku_count, 0) AS ordered_sku_count, -- 発注SKU数
-        COALESCE(orders.has_order, FALSE)     AS has_order, -- 発注ありフラグ
+        COALESCE(orders.has_order, FALSE) AS has_order, -- 発注ありフラグ
     FROM
         plan_agg AS plan
     LEFT JOIN
         order_agg AS orders
-        ON  plan.bu_cd      = orders.bu_cd
-        AND plan.sls_sum_id = orders.sls_sum_id
-        AND DATE_TRUNC(plan.if_mt_oprn_date, WEEK(MONDAY)) = orders.order_week
+        ON plan.bu_cd = orders.bu_cd
+            AND plan.sls_sum_id = orders.sls_sum_id
+            AND DATE_TRUNC(plan.if_mt_oprn_date, WEEK(MONDAY)) = orders.order_week
     WHERE plan_qty > 0  -- 計画数量0の断面を除外
 )
 
