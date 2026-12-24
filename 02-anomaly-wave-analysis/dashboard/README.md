@@ -3,6 +3,8 @@
 Phase 4 で時期・方向分析を追加。画面③・④は実装予定の案内を表示する。
 既存の report/cpp_report を参照するため、リポジトリ内の配置を保つ。
 
+[GCP の JupyterLab で BigQuery から起動](#gcp-の-jupyterlab-で-bigquery-から起動)
+
 ## ダミーデータで起動
 
 リポジトリ直下から以下を実行する。テーマ設定を読み込むため dashboard ディレクトリで起動する。
@@ -19,7 +21,6 @@ DATA_SOURCE=synthetic python -m streamlit run app.py --server.address 127.0.0.1
   時期別の明細には選択事業計と事業別の両方が含まれる。合計行と各事業の加算や、期間をまたぐ加算は避ける。
 - 図3bは report の指数区分を使用。区分内の中央値は手元の全該当行で計算するため、q3 の近似分位点と差が出る場合がある。
 - 実データへの接続は下記設定を参照。ブラウザに出すデータや保存したCSV・PNGを外部公開しない。
-既存の report/cpp_report を参照するため、リポジトリ内の配置を保つ。
 
 ## ローカル確認
 
@@ -47,14 +48,52 @@ PY
 件数・傾向は本番と一致しない。pytest の BigQuery テストはモックのみ。
 Streamlit 外から呼ぶ場合、ランタイムがない旨の警告が出ることがある。
 
-## GCP での接続設定
+## GCP の JupyterLab で BigQuery から起動
+
+### 1. Terminal で準備する
+
+作業ブランチ `feature/task2-intent-dashboard` のリポジトリを開く。
+`dashboard/` と `report/` は隣り合わせに配置する。タスク1の仮想環境を再利用する場合は先に有効化する。
+JupyterLab の Terminal でリポジトリ直下から実行する。
+
+```bash
+cd 02-anomaly-wave-analysis/dashboard
+python -m pip install -r requirements.txt
+```
+
+### 2. 同じ Terminal で接続先と評価断面を指定して起動する
+
+タスク1の 8501 と重ならないように 8502 を使用する。Notebook と同じ中間テーブルを読み込むため、再作成は不要。
+
+```bash
+export DATA_SOURCE=bigquery
+export GCP_PROJECT=fr-dev-age
+export TASK_I_TABLE=fr-dev-age.dev_tdse_cpp_retrospective.task_ii_i_sls_sum_weekly_adjustment
+export TASK_I_SNAPSHOT=2025-08-25
+
+python -m streamlit run app.py --server.address 127.0.0.1 --server.port 8502
+```
+
+### 3. ブラウザで開く
+
+タスク1と同じプロキシ構成なら [http://localhost:8080/proxy/8502/](http://localhost:8080/proxy/8502/) を開く。
+JupyterLab の URL が異なる場合は、末尾の `/lab` 以降を `/proxy/8502/` に置き換える。末尾のスラッシュを含める。
+ポート使用中の場合は起動コマンドと URL の両方で同じ空きポートに変更する。停止は Terminal で `Ctrl+C`。
+
+### 4. 標準判定で PDF と照合する
+
+1. ヘッダーが「BigQuery」、評価断面が `2025-08-25` であることを確認する。「ダミーデータ」と表示された場合は停止し、手順2を同じ Terminal で再実行する。
+2. 「条件を初期化」を押し、全体サマリーで全6事業・26Spと26Suの両方を選択した状態にする。対象販売集約数、対象集約×週数、あり集約率、意思入れ率、上方割合を26SSレポートの表F（p.37–38）と図3a（p.19）に照合する。合算率は各季の分子・分母をそれぞれ合計してから割る。
+3. シーズンを26Suだけに絞り、「時期・方向分析」で両スイッチをオフにする。「期間別の比較」の初期4週とピーク±2週について、意思入れ率・上方割合・指数中央値を図3aの26Su全事業行と照合する。
+
+### 認証とキャッシュ
 
 認証済みの単一権限環境でのみ使用する。環境変数 DATA_SOURCE=bigquery、
 TASK_I_TABLE=project.dataset.table、TASK_I_SNAPSHOT=YYYY-MM-DD を明示する。
 GCP_PROJECT は任意。実行環境の ADC と参照権限を使う。
 sql/load_weekly.sql は指定断面に対する SELECT のみ。中間テーブルの再作成は行わない。
 キャッシュは取得条件と仕様バージョンごとに6時間、最大4件。
-load_data(refresh=True) で現在の条件だけ再取得する。異なる権限の利用者間ではプロセスを共有しない。
+サイドバーの「データを再取得」で現在の条件だけ再取得する。異なる権限の利用者間ではプロセスを共有しない。
 データ・認証情報・本番の出力はコミットしない。
 
 ## 集計の約束
