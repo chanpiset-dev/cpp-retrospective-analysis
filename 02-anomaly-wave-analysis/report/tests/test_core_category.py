@@ -90,3 +90,15 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(len(figs[5].axes[1].patches), 1)
         self.assertEqual(figs[9].axes[1].patches[0].get_width(), 50)
         self.assertFalse(figs[10].axes[1].patches)
+
+    def test_focus_is_not_hidden_by_overlap_or_limit(self):
+        raw = pd.concat([sample().iloc[:1].assign(dept_cd_name=str(i)) for i in range(11, 18)]
+                        + [sample().iloc[1:2], sample().iloc[3:4].assign(core_category="OUTER")])
+        _, figs = cc.build(raw, limit=1, split_overview=True)
+        for fig in figs[:2]:
+            spring, summer = fig.axes
+            self.assertIn("UT：対象なし", [t.get_text() for t in spring.texts])
+            labels = [t for t in summer.texts if t.get_text().endswith("  UT")]
+            self.assertEqual(len(labels), 7)
+            self.assertEqual(len({t.get_position() for t in labels}), 7)
+        self.assertIn("UT：対象なし", [t.get_text() for t in figs[2].axes[1].texts])

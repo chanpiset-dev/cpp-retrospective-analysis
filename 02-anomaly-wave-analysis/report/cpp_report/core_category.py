@@ -90,22 +90,60 @@ def empty(ax):
     ax.set_axis_off()
 
 
+def _focus_labels(ax, g, focus, ymax, scale):
+    """注目対象を各季の全行から拾い、率が同じ点にも部門別の引き出し線を付ける。"""
+    keys = [key for key in g.index if key[1] in focus]
+    missing = [cat for cat in dict.fromkeys(focus) if not any(k[1] == cat for k in keys)]
+    if missing:
+        ax.text(.02, .98, "・".join(missing) + "：対象なし", transform=ax.transAxes,
+                va="top", fontsize=9, color="#515b66", backgroundcolor="white", zorder=6)
+
+    # 右欄のラベルは点の高さ順。下端から間隔を確保し、上端からのはみ出しも防ぐ。
+    keys.sort(key=lambda k: (g.at[k, "week_rate"], k))
+    step = min(.075, .92 / max(1, len(keys)))
+    previous = -1
+    occupied = []
+    for i, key in enumerate(keys):
+        x, y = g.at[key, "item_rate"], g.at[key, "week_rate"]
+        target = (y / ymax + .04) / 1.13
+        ceiling = .96 - (len(keys) - i - 1) * step
+        level = min(ceiling, max(.04, target, previous + step))
+        previous = level
+        # 外枠は別レイヤー。計画数量に比例する元の面積を変更しない。
+        size = 900 * max(0, g.at[key, "plan_qty"]) / scale
+        ax.scatter([x], [y], s=max(size, 36), facecolors="none", edgecolors="#151a20",
+                   linewidths=1.4, zorder=4)
+        ax.annotate(label(key), (x, y), xytext=(1.035, level), textcoords="axes fraction",
+                    ha="left", va="center", weight="bold", fontsize=9, zorder=5,
+                    arrowprops=dict(arrowstyle="-", color="#374151", lw=.85, shrinkB=2),
+                    bbox=dict(boxstyle="round,pad=.2", fc="#fff4c9", ec="#ad892c", lw=.6))
+        occupied.append((x, y))
+    return occupied
+
+
 def overview(full, chosen, focus, scope="全事業合算", reference=None):
+    counts = full[full.core_category.isin(focus)].groupby("yrssn").size()
+    height = max(8, 2.5 + .36 * max(counts, default=0))
     fig, axes = page(
         "a",
         f"全コアカテゴリの広がりと頻度　{scope}",
-        "1点＝部門×コアカテゴリ。面積は計画数量に比例（事業別ページ間で共通尺度）。破線は各季の全体率。注目カテゴリと表示順上位にラベルを付記。",
-        8,
+        "1点＝部門×コアカテゴリ。面積は計画数量に比例（事業別ページ間で共通尺度）。破線は各季の全体率。黒枠・黄色ラベルは注目カテゴリ（部門別）。",
+        height,
     )
     reference = full if reference is None else reference
     depts = sorted(reference.dept_cd_name.unique())
     colors = dict(zip(depts, plt.cm.turbo(np.linspace(0.05, 0.95, len(depts)))))
     ymax = min(1, max(0.1, np.ceil(reference.week_rate.max() * 10) / 10))
     scale = max(1, reference.plan_qty.max())
-    fig.subplots_adjust(left=0.075, right=0.96, wspace=0.22, bottom=0.23)
+    gutter = max((len(label(k)) for k in full[KEY].itertuples(index=False, name=None)
+                  if k[1] in focus), default=0)
+    margin = .04 + min(gutter, 10) * .008
+    fig.set_figwidth(16.5 + max(0, gutter - 10) * .28)
+    fig.subplots_adjust(left=.07, right=1-margin, wspace=.22 + 3*margin, bottom=1.84/height)
     for ax, season in zip(axes, rl.SEASONS):
         g = full[full.yrssn == season].set_index(KEY)
         if g.empty:
+            _focus_labels(ax, g, focus, ymax, scale)
             empty(ax)
             continue
         ax.axvline(g.adjusted_items.sum() / g["items"].sum(), ls="--", color=".55")
@@ -118,9 +156,9 @@ def overview(full, chosen, focus, scope="全事業合算", reference=None):
             alpha=0.68,
             edgecolors="white",
         )
-        occupied = []
+        occupied = _focus_labels(ax, g, focus, ymax, scale)
         for key in chosen:
-            if key not in g.index or (len(occupied) >= 5 and key[1] not in focus):
+            if key[1] in focus or key not in g.index or len(occupied) >= 5:
                 continue
             x, y = g.loc[key, ["item_rate", "week_rate"]]
             if any(abs(x - u) < 0.24 and abs(y - v) < 0.065 * ymax for u, v in occupied):
