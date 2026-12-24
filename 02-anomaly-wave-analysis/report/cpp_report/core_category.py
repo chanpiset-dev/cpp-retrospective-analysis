@@ -205,14 +205,17 @@ def overview(full, chosen, focus, scope="全事業合算", reference=None, bubbl
 
 
 def ranking(full, minimum, top, scope="全事業合算"):
+    eligible = full[full["items"] >= minimum]
+    rows = min(2 * top, max(eligible.groupby("yrssn").size(), default=0))
+    slots = max(4, rows)
     fig, axes = page(
         "b",
         f"意思入れあり集約率の上位・下位　{scope}",
-        f"{scope}で対象{minimum}集約以上。各季の上位・下位を最大{top}件ずつ表示（重複なし）。括弧内はあり集約数／対象集約数。",
-        max(5, 0.58 * top + 2),
+        f"{scope}で対象{minimum}集約以上。各季の上位・下位を最大{top}件ずつ表示（重複なし）。括弧内はあり集約数／対象集約数。少数集約の率は参考値。",
+        2.4 + 0.29 * slots,
     )
     for ax, season in zip(axes, rl.SEASONS):
-        g = full[(full.yrssn == season) & (full["items"] >= minimum)].set_index(KEY)
+        g = eligible[eligible.yrssn == season].set_index(KEY)
         g = g.sort_values("item_rate", ascending=False, kind="stable")
         if g.empty:
             empty(ax)
@@ -232,7 +235,7 @@ def ranking(full, minimum, top, scope="全事業合算"):
         ax.set_xlim(0, 1.35)
         ax.set_xticks(np.arange(0, 1.01, 0.25))
         ax.xaxis.set_major_formatter(PercentFormatter(1))
-        ax.invert_yaxis()
+        ax.set_ylim(slots + 0.15, -0.5)
         ax.legend(
             handles=[
                 plt.Rectangle((0, 0), 1, 1, color=c, label=l)
@@ -367,7 +370,10 @@ def comparison(d, chosen, minimum, business=None):
 
 
 def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, per_page=30, split_business=False,
-          split_overview=False, split_ranking=False, split_comparison=False, bubble_scale="business"):
+          split_overview=False, split_ranking=False, split_comparison=False, bubble_scale="business",
+          minimum_by_bu=1):
+    if type(minimum_by_bu) is not int or minimum_by_bu < 1:
+        raise ValueError("CORE_CAT_MIN_N_BY_BU は1以上の整数を指定してください")
     if bubble_scale not in ("business", "global"):
         raise ValueError("CORE_CAT_BUBBLE_SCALE は business または global を指定してください")
     if top < 1:
@@ -404,7 +410,7 @@ def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, pe
     figures.append(ranking(full, minimum, top))
     if split_ranking:
         for bu in businesses:
-            figures.append(ranking(by_bu[by_bu.bu_name == bu], minimum, top, bu))
+            figures.append(ranking(by_bu[by_bu.bu_name == bu], minimum_by_bu, top, bu))
     chunks = [chosen[i:i + per_page] for i in range(0, len(chosen), per_page)] or [[]]
     def render(draw):
         group = []

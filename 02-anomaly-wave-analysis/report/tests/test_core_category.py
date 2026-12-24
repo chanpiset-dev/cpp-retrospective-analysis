@@ -130,3 +130,10 @@ class CoreTests(unittest.TestCase):
             plt.close("all")
         with self.assertRaises(ValueError):
             cc.build(raw, bubble_scale="season")
+
+    def test_separate_ranking_thresholds(self):
+        for minimum_by_bu, expected in [(1, [2, 3, 1]), (2, [2, 2, 1]), (5, [2, 2, 0])]:
+            _, figs = cc.build(sample(), split_ranking=True, minimum_by_bu=minimum_by_bu)
+            self.assertEqual([len(f.axes[1].patches) for f in figs[1:4]], expected)
+            self.assertLess(figs[2].get_figheight(), 5)
+            plt.close("all")
