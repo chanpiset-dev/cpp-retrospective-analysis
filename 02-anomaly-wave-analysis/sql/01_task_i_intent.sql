@@ -36,7 +36,7 @@ item_master AS (
     ms.dsply_clr_cd,
     ms.dsply_sz_cd,
     ms.dsply_le_cd,
-    ma.sub_category_1,
+    ma.core_category,
     ms.sale_st_date,
     ms.sale_ed_date,
     ms.yr_cd,
@@ -110,7 +110,7 @@ md_ok AS (
 ),
 
 item_flags AS (
-  SELECT b.bu_cd, b.sls_sum_id, b.yrssn, i.itm_cd, i.sub_category_1, i.sale_st_date, i.sale_ed_date,
+  SELECT b.bu_cd, b.sls_sum_id, b.yrssn, i.itm_cd, i.core_category, i.sale_st_date, i.sale_ed_date,
     m.itm_cd IS NOT NULL AS md_pass,
     CASE b.yrssn
       WHEN '26Sp' THEN i.sale_st_date BETWEEN DATE '2025-11-01' AND DATE '2025-12-31'
@@ -128,10 +128,10 @@ item_flags AS (
      OR (b.yrssn = '26Su' AND i.ssn_cd = '2')
 ),
 
--- 対象単品のみから属性を付与。商品群は集約内で一意という前提。
+-- 対象単品のみから属性を付与。コアカテゴリは集約内で一意という前提。
 eligible AS (
   SELECT bu_cd, sls_sum_id, yrssn,
-    MIN(sub_category_1) AS sub_category_1,
+    MIN(core_category) AS core_category,
     COUNT(DISTINCT itm_cd) AS eligible_item_count,
     MIN(sale_st_date) AS eligible_min_sale_st_date,
     MAX(sale_ed_date) AS eligible_max_sale_ed_date
@@ -160,7 +160,7 @@ snapshot_base AS (
     p.sls_sum_id,
     t.yrssn,
     t.dept_cd_name,
-    t.sub_category_1,
+    t.core_category,
     t.eligible_item_count,
     t.eligible_min_sale_st_date,
     t.eligible_max_sale_ed_date,
@@ -328,7 +328,7 @@ SELECT
   e.sls_sum_id,
   e.yrssn,
   e.dept_cd_name,
-  e.sub_category_1,
+  e.core_category,
   e.eligible_item_count,
   e.eligible_min_sale_st_date,
   e.eligible_max_sale_ed_date,
