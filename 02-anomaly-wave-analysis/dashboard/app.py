@@ -15,7 +15,7 @@ from dashboard.components.sidebar import PAGES, sidebar
 from dashboard.data_logic import populations
 from dashboard.data_source import load_data
 from dashboard.logic.classification import classify
-from dashboard.views import timing
+from dashboard.views import product, timing
 from dashboard.views.overview import render
 
 st.set_page_config(page_title="CPP｜意思入れ分析", layout="wide")
@@ -49,7 +49,7 @@ except (ValueError, RuntimeError, TypeError, ImportError) as error:
 
 filters = sidebar(raw)
 scenario = st.session_state.scenario
-target, _ = populations(classify(raw, scenario), filters)
+target, peers = populations(classify(raw, scenario), filters)
 page = st.session_state.page
 st.title(page)
 source = (
@@ -72,15 +72,8 @@ if not standard:
     )
 if page == PAGES[1]:
     timing.controls()
-if page in PAGES[2:]:
-    st.info(
-        f"この画面は Phase {PAGES.index(page) + 3} で実装予定です。分析条件は全体サマリーに引き継がれます。"
-    )
-    st.button(
-        "全体サマリーに戻る",
-        on_click=st.session_state.update,
-        args=({"page": PAGES[0]},),
-    )
+if page == PAGES[3]:
+    product.drill(target)
 elif target.empty:
     st.info("対象なし。分析条件を変更するか、条件を初期化してください。")
 else:
@@ -89,5 +82,7 @@ else:
         st.info("対象なし　" + "、".join(missing))
     if page == PAGES[1]:
         timing.render(target)
+    elif page == PAGES[2]:
+        product.render(target, peers, raw, filters)
     else:
         render(target)

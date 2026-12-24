@@ -10,7 +10,7 @@ COLORS = [BLUE, PURPLE, "#e4bc70", TEAL, RED]
 PANEL = "#1c293c"
 
 
-def draw(fig, key, title, height=310):
+def draw(fig, key, title, height=310, *, top_margin=80, **options):
     fig.update_layout(
         template="plotly_dark",
         paper_bgcolor=PANEL,
@@ -18,7 +18,7 @@ def draw(fig, key, title, height=310):
         title={"text": title, "x": 0.035, "y": 0.95, "font_size": 16},
         font={"color": "#edf3fb", "size": 13},
         height=height,
-        margin={"l": 18, "r": 26, "t": 80, "b": 24},
+        margin={"l": 18, "r": 26, "t": top_margin, "b": 24},
         legend={
             "orientation": "h",
             "traceorder": "normal",
@@ -29,10 +29,11 @@ def draw(fig, key, title, height=310):
     )
     fig.update_yaxes(gridcolor="#34445a", automargin=True)
     fig.update_xaxes(automargin=True)
-    st.plotly_chart(
+    return st.plotly_chart(
         fig,
         key=key,
         theme=None,
+        **options,
         width="stretch",
         config={
             "displaylogo": False,

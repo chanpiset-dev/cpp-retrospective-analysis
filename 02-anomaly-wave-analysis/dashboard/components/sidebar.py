@@ -9,6 +9,9 @@ UT = ["すべて", "UT", "UT以外"]
 
 
 def reset():
+    st.session_state.update(
+        product_key=None, drill_key=None, product_context=None, minimum_1=1, minimum_5=5
+    )
     for key in list(st.session_state):
         if key.startswith(("filter_", "overview_")) or key == "scenario":
             del st.session_state[key]
