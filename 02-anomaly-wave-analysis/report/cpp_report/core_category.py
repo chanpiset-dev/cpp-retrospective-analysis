@@ -102,7 +102,6 @@ def _focus_labels(ax, g, focus, ymax, scale):
     keys.sort(key=lambda k: (g.at[k, "week_rate"], k))
     step = min(.075, .92 / max(1, len(keys)))
     previous = -1
-    occupied = []
     for i, key in enumerate(keys):
         x, y = g.at[key, "item_rate"], g.at[key, "week_rate"]
         target = (y / ymax + .04) / 1.13
@@ -117,8 +116,7 @@ def _focus_labels(ax, g, focus, ymax, scale):
                     ha="left", va="center", weight="bold", fontsize=9, zorder=5,
                     arrowprops=dict(arrowstyle="-", color="#374151", lw=.85, shrinkB=2),
                     bbox=dict(boxstyle="round,pad=.2", fc="#fff4c9", ec="#ad892c", lw=.6))
-        occupied.append((x, y))
-    return occupied
+
 
 
 def overview(full, chosen, focus, scope="全事業合算", reference=None):
@@ -156,8 +154,10 @@ def overview(full, chosen, focus, scope="全事業合算", reference=None):
             alpha=0.68,
             edgecolors="white",
         )
-        occupied = _focus_labels(ax, g, focus, ymax, scale)
-        for key in chosen:
+        _focus_labels(ax, g, focus, ymax, scale)
+        # 注目ラベルは右欄、通常ラベルはプロット内。重なり判定と件数枠を分ける。
+        occupied = []
+        for key in chosen.get(season, []) if isinstance(chosen, dict) else chosen:
             if key[1] in focus or key not in g.index or len(occupied) >= 5:
                 continue
             x, y = g.loc[key, ["item_rate", "week_rate"]]
@@ -378,13 +378,18 @@ def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, pe
     )
     full = aggregate(d[d.period_id == 0], ["yrssn"] + KEY)
     d["display_page"] = (d.display_order - 1) // per_page + 1
-    figures = [overview(full, selected, focus)]
+    def regular_labels(data):
+        # 注目対象が表示上限を使い切っても、各季から通常候補を選ぶ。
+        regular = data[~data.core_category.isin(focus)]
+        return {ssn: select(part, minimum, limit, ()) for ssn, part in regular.groupby("yrssn")}
+
+    figures = [overview(full, regular_labels(d), focus)]
     businesses = rl.bu_list(d)
     by_bu = d[d.period_id == 0]
     if split_overview:
         for bu in businesses:
             part = by_bu[by_bu.bu_name == bu]
-            labels = select(part, minimum, limit, focus)
+            labels = regular_labels(part)
             figures.append(overview(part, labels, focus, bu, reference=by_bu))
     figures.append(ranking(full, minimum, top))
     if split_ranking:

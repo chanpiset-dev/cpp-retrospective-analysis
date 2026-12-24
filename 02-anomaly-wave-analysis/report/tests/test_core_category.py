@@ -102,3 +102,15 @@ class CoreTests(unittest.TestCase):
             self.assertEqual(len(labels), 7)
             self.assertEqual(len({t.get_position() for t in labels}), 7)
         self.assertIn("UT：対象なし", [t.get_text() for t in figs[2].axes[1].texts])
+
+    def test_focus_does_not_consume_regular_labels(self):
+        ut = [sample().iloc[:1].assign(dept_cd_name=str(i)) for i in range(11, 16)]
+        other = sample().iloc[1:2]
+        raw = pd.concat(ut + [other, other.assign(yrssn="26Sp")])
+        _, figs = cc.build(raw, limit=1, split_overview=True)
+        for fig in figs[:2]:
+            spring, summer = ([t.get_text() for t in ax.texts] for ax in fig.axes)
+            self.assertIn("UT：対象なし", spring)
+            self.assertIn("11  OUTER", spring)
+            self.assertIn("11  OUTER", summer)
+            self.assertEqual(sum(t.endswith("  UT") for t in summer), 5)
