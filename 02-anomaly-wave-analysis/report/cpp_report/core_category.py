@@ -312,20 +312,41 @@ def comparison(d, chosen, minimum):
     return fig
 
 
-def build(raw, minimum=5, top=10, limit=20, focus=("UT",)):
+def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, per_page=30):
     if top < 1:
         raise ValueError("ランキング件数は1以上")
+    if type(per_page) is not int or per_page < 1:
+        raise ValueError("CORE_CAT_PER_PAGE は1以上の整数を指定してください")
     d = details(raw)
-    chosen = select(d, minimum, limit, focus)
+    selected = select(d, minimum, limit, focus)
+    if show_all:
+        priority = {cat: i for i, cat in enumerate(focus)}
+        chosen = sorted(set(d[KEY].itertuples(index=False, name=None)),
+                        key=lambda k: (priority.get(k[1], len(focus)), *k))
+    else:
+        chosen = selected
     d["focus"] = d.core_category.isin(focus)
     d["display_order"] = (
         pd.MultiIndex.from_frame(d[KEY]).map({k: i + 1 for i, k in enumerate(chosen)}).astype("Int64")
     )
     full = aggregate(d[d.period_id == 0], ["yrssn"] + KEY)
-    return d, [
-        overview(full, chosen, focus),
-        ranking(full, minimum, top),
-        matrix(d, chosen, minimum, True),
-        matrix(d, chosen, minimum, False),
-        comparison(d, chosen, minimum),
-    ]
+    d["display_page"] = (d.display_order - 1) // per_page + 1
+    figures = [overview(full, selected, focus), ranking(full, minimum, top)]
+    chunks = [chosen[i:i + per_page] for i in range(0, len(chosen), per_page)] or [[]]
+    for draw in (lambda keys: matrix(d, keys, minimum, True),
+                 lambda keys: matrix(d, keys, minimum, False),
+                 lambda keys: comparison(d, keys, minimum)):
+        group = []
+        for number, keys in enumerate(chunks, 1):
+            fig = draw(keys)
+            if len(chunks) > 1:
+                title = fig.texts[0]
+                title.set_text(f"{title.get_text()}（{number}/{len(chunks)}）")
+            group.append(fig)
+        figures.extend(group)
+    # 図12eではページをまたいでも棒の長さが比較できるようにする。
+    bound = max(fig.axes[0].get_xlim()[1] for fig in group)
+    for fig in group:
+        for ax in fig.axes:
+            ax.set_xlim(-bound, bound)
+    return d, figures

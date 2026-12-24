@@ -155,7 +155,11 @@ python -m unittest discover -s tests
 | 12e | 同一事業・季・部門で、対象の意思入れ率から対象以外の合算率を引く。比較相手のある事業だけを対象の集約×週数で加重平均。例としてUT行は同部門のUT以外との比較。数量の増減や因果は示さない。 |
 
 12c〜e は CORE_CAT_FOCUS（既定 UT、前後空白を除く完全一致）を母数にかかわらず優先。
-各季のあり集約率の上位・下位、計画数量上位、事業間の意思入れ率の差が大きい順から交互に重複なく選ぶ。
+既定の `CORE_CAT_SHOW_ALL = True` では小母数も含め全件を表示し、注目対象に続いて部門・カテゴリ順に並べる。
+`CORE_CAT_PER_PAGE = 30` は両モード共通。50組なら各図を30行と20行に分割し、ページ番号を付けてPDFとPNGに保存する。
+図12aの全体分布と図12bのランキングは従来どおり各1ページ。
+
+`CORE_CAT_SHOW_ALL = False` では各季のあり集約率の上位・下位、計画数量上位、事業間の意思入れ率の差が大きい順から交互に重複なく選ぶ。
 事業間差は最小集約数を満たす事業が2つ以上ある場合の最大と最小の差。
 通常は CORE_CAT_MAX_DISPLAY（20）行まで。注目対象だけで上限を超える場合は注目対象を全件表示する。
 小母数の * は参考値。灰色は分母ゼロまたはデータなし。
@@ -163,4 +167,4 @@ python -m unittest discover -s tests
 CSV は表示外も含むデータのある全組合せを収録。period_id は 0 全期間、1 初期4週、2 ピーク±2週。
 item_rate = adjusted_items / items、week_rate = adjusted / weeks、up_share = up_n / adjusted。
 率は0〜1、分母ゼロは空欄。down_n は下方件数、plan_qty は期間内の計画数量合計。
-peer_ は同部門の他カテゴリ合計、gap_pt は事業別の差（ポイント）。focus は注目対象、display_order は12c〜eの行番号。
+peer_ は同部門の他カテゴリ合計、gap_pt は事業別の差（ポイント）。focus は注目対象、display_order は12c〜eの通し行番号、display_page は図内のページ番号。表示外は空欄。

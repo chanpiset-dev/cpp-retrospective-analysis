@@ -46,3 +46,23 @@ class CoreTests(unittest.TestCase):
         d, figs = cc.build(sample(), minimum=100, focus=["missing"])
         self.assertTrue(d.display_order.isna().all())
         self.assertEqual(len(figs), 5)
+
+    def test_pagination(self):
+        raw = pd.concat([sample().iloc[:1].assign(core_category=f"C{i:02d}") for i in range(49)]
+                        + [sample().iloc[:1]])
+        d, figs = cc.build(raw, show_all=True, per_page=30)
+        self.assertEqual(len(figs), 8)
+        self.assertEqual(d.display_page.value_counts().to_dict(), {1: 30, 2: 20})
+        self.assertEqual(d.loc[d.focus, "display_order"].item(), 1)
+        for i in range(2):
+            labels = [t.get_text() for t in figs[2+i].axes[0].get_yticklabels()]
+            self.assertEqual(len(labels), [30, 20][i])
+            for fig in figs[2+i::2]:
+                self.assertIn(f"（{i+1}/2）", fig.texts[0].get_text())
+                for ax in fig.axes[:2]:
+                    self.assertEqual(labels, [t.get_text() for t in ax.get_yticklabels()])
+
+    def test_page_size(self):
+        for invalid in (0, -1, 1.5, True):
+            with self.assertRaises(ValueError):
+                cc.build(sample(), per_page=invalid)
