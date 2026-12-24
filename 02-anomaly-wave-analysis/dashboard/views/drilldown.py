@@ -105,7 +105,7 @@ def render(target):
     extra = 24 * title.count("<br>")
     draw(
         waveform(d, mode, layers),
-        "individual",
+        f"individual_{r.sls_sum_id}",
         title,
         600 + extra,
         top_margin=92 + extra,
