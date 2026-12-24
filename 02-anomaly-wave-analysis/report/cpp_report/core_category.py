@@ -90,17 +90,18 @@ def empty(ax):
     ax.set_axis_off()
 
 
-def overview(full, chosen, focus):
+def overview(full, chosen, focus, scope="全事業合算", reference=None):
     fig, axes = page(
         "a",
-        "全コアカテゴリの広がりと頻度",
-        "1点＝部門×コアカテゴリ。面積は計画数量に比例。破線は各季の全体率。注目カテゴリと表示順上位にラベルを付記。",
+        f"全コアカテゴリの広がりと頻度　{scope}",
+        "1点＝部門×コアカテゴリ。面積は計画数量に比例（事業別ページ間で共通尺度）。破線は各季の全体率。注目カテゴリと表示順上位にラベルを付記。",
         8,
     )
-    depts = sorted(full.dept_cd_name.unique())
+    reference = full if reference is None else reference
+    depts = sorted(reference.dept_cd_name.unique())
     colors = dict(zip(depts, plt.cm.turbo(np.linspace(0.05, 0.95, len(depts)))))
-    ymax = min(1, max(0.1, np.ceil(full.week_rate.max() * 10) / 10))
-    scale = max(1, full.plan_qty.max())
+    ymax = min(1, max(0.1, np.ceil(reference.week_rate.max() * 10) / 10))
+    scale = max(1, reference.plan_qty.max())
     fig.subplots_adjust(left=0.075, right=0.96, wspace=0.22, bottom=0.23)
     for ax, season in zip(axes, rl.SEASONS):
         g = full[full.yrssn == season].set_index(KEY)
@@ -157,11 +158,11 @@ def overview(full, chosen, focus):
     return fig
 
 
-def ranking(full, minimum, top):
+def ranking(full, minimum, top, scope="全事業合算"):
     fig, axes = page(
         "b",
-        "意思入れあり集約率の上位・下位",
-        f"全事業合算で対象{minimum}集約以上。各季の上位・下位を最大{top}件ずつ表示（重複なし）。括弧内はあり集約数／対象集約数。",
+        f"意思入れあり集約率の上位・下位　{scope}",
+        f"{scope}で対象{minimum}集約以上。各季の上位・下位を最大{top}件ずつ表示（重複なし）。括弧内はあり集約数／対象集約数。",
         max(5, 0.58 * top + 2),
     )
     for ax, season in zip(axes, rl.SEASONS):
@@ -262,16 +263,21 @@ def matrix(d, chosen, minimum, by_business, business=None):
     return fig
 
 
-def comparison(d, chosen, minimum):
+def comparison(d, chosen, minimum, business=None):
+    note = "全期間。対象－他カテゴリ（ポイント）。比較可能な事業のみ、対象の集約×週数で両率を加重平均。括弧内は対象集約数／比較できた事業数。"
+    if business is not None:
+        d = d[d.bu_name == business]
+        note = "全期間。対象－同部門の他カテゴリ合算（ポイント）。括弧内は対象集約数／他カテゴリの集約数。"
     fig, axes = page(
         "e",
-        "同じ事業・部門の他カテゴリとの意思入れ率の差",
-        "全期間。対象－他カテゴリ（ポイント）。比較可能な事業のみ、対象の集約×週数で両率を加重平均。括弧内は対象集約数／比較できた事業数。",
+        f"同じ事業・部門の他カテゴリとの意思入れ率の差　{business or '全事業合算'}",
+        note,
         max(5, 0.33 * len(chosen) + 2),
     )
     extent = 0
     for ax, season in zip(axes, rl.SEASONS):
         g = d[(d.yrssn == season) & (d.period_id == 0) & d.gap_pt.notna()]
+        present = set(d.loc[(d.yrssn == season) & (d.period_id == 0), KEY].itertuples(index=False, name=None))
         stats = (
             g.assign(weighted=g.gap_pt * g.weeks)
             .groupby(KEY)
@@ -279,7 +285,7 @@ def comparison(d, chosen, minimum):
                 total=("weighted", "sum"),
                 weeks=("weeks", "sum"),
                 n=("items", "sum"),
-                bu=("bu_cd", "size"),
+                comparison_n=("bu_cd", "size") if business is None else ("peer_items", "sum"),
             )
         )
         if not chosen:
@@ -289,7 +295,7 @@ def comparison(d, chosen, minimum):
         for i, key in enumerate(chosen):
             if key not in stats.index:
                 ax.text(
-                    0, i, "比較対象なし", ha="center", va="center", fontsize=8, backgroundcolor="white"
+                    0, i, "比較対象なし" if key in present else "対象なし", ha="center", va="center", fontsize=8, backgroundcolor="white"
                 )
                 continue
             r = stats.loc[key]
@@ -298,7 +304,7 @@ def comparison(d, chosen, minimum):
             extent = max(extent, abs(gap))
             suffix = "*" if r.n < minimum else ""
             ax.annotate(
-                f"{gap:+.1f} ({r.n:.0f}/{r.bu:.0f}){suffix}",
+                f"{gap:+.1f} ({r.n:.0f}/{r.comparison_n:.0f}){suffix}",
                 (gap, i),
                 xytext=(-3 if gap < 0 else 3, 0),
                 textcoords="offset points",
@@ -314,7 +320,8 @@ def comparison(d, chosen, minimum):
     return fig
 
 
-def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, per_page=30, split_business=False):
+def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, per_page=30, split_business=False,
+          split_overview=False, split_ranking=False, split_comparison=False):
     if top < 1:
         raise ValueError("ランキング件数は1以上")
     if type(per_page) is not int or per_page < 1:
@@ -333,7 +340,18 @@ def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, pe
     )
     full = aggregate(d[d.period_id == 0], ["yrssn"] + KEY)
     d["display_page"] = (d.display_order - 1) // per_page + 1
-    figures = [overview(full, selected, focus), ranking(full, minimum, top)]
+    figures = [overview(full, selected, focus)]
+    businesses = rl.bu_list(d)
+    by_bu = d[d.period_id == 0]
+    if split_overview:
+        for bu in businesses:
+            part = by_bu[by_bu.bu_name == bu]
+            labels = select(part, minimum, limit, focus)
+            figures.append(overview(part, labels, focus, bu, reference=by_bu))
+    figures.append(ranking(full, minimum, top))
+    if split_ranking:
+        for bu in businesses:
+            figures.append(ranking(by_bu[by_bu.bu_name == bu], minimum, top, bu))
     chunks = [chosen[i:i + per_page] for i in range(0, len(chosen), per_page)] or [[]]
     def render(draw):
         group = []
@@ -352,6 +370,9 @@ def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, pe
         for bu in rl.bu_list(d):
             render(lambda keys, bu=bu: matrix(d, keys, minimum, False, business=bu))
     group = render(lambda keys: comparison(d, keys, minimum))
+    if split_comparison:
+        for bu in businesses:
+            group.extend(render(lambda keys, bu=bu: comparison(d, keys, minimum, bu)))
     # 図12eではページをまたいでも棒の長さが比較できるようにする。
     bound = max(fig.axes[0].get_xlim()[1] for fig in group)
     for fig in group:

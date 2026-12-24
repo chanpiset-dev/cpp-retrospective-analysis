@@ -333,11 +333,14 @@ def _row_colorbar(fig, axes, count):
         fig.colorbar(image, cax=bar, ticks=ticks, format=lambda v, _: f"{v:.0%}").ax.tick_params(labelsize=7)
 
 
-def page_dept_direction(summary):
-    """図6b: 部門別に、意思入れありの集約の方向の内訳（上方のみ/下方のみ/両方）。全事業合算、部門コード順。"""
+def page_dept_direction(summary, business=None):
+    """図6b: 部門別に、意思入れありの集約の方向の内訳（上方のみ/下方のみ/両方）。全事業合算または事業別、部門コード順。"""
+    scope = business or "全事業合算"
     fig, axes, departments = _dept_panels(
-        summary, "図6b 部門別の意思入れ方向（上方のみ／下方のみ／両方）",
-        "全事業合算。各部門の意思入れあり集約数（括弧内）を100%とした構成比。両方は上方・下方の週がともにある集約。該当集約がない行は空欄。")
+        summary, f"図6b 部門別の意思入れ方向（上方のみ／下方のみ／両方）　{scope}",
+        "各部門の意思入れあり集約数（括弧内）を100%とした構成比。両方は上方・下方の週がともにある集約。該当集約がない行は空欄。")
+    if business is not None:
+        summary = summary[summary.bu_name == business]
     parts = [("上方のみ", UP_COLOR), ("下方のみ", DOWN_COLOR), ("両方", "#8a8f98")]
     for ax, ssn in zip(axes[0], rl.SEASONS):
         d = summary[summary.yrssn == ssn].groupby("dept_cd_name")[["adjusted_count", "up_sls_sum_cnt", "down_sls_sum_cnt", "both_sls_sum_cnt"]].sum()

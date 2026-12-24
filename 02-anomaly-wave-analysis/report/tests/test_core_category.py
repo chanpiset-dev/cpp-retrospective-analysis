@@ -78,3 +78,15 @@ class CoreTests(unittest.TestCase):
             self.assertEqual(values[0, 1], 1)
             self.assertTrue(values.mask[0, 2])
         self.assertTrue(figs[5].axes[1].images[0].get_array().mask[1, 0])
+
+    def test_business_overview_ranking_and_gap(self):
+        _, figs = cc.build(sample(), minimum=1, show_all=True, split_overview=True,
+                           split_ranking=True, split_comparison=True)
+        self.assertEqual(len(figs), 11)
+        for start in (0, 3, 8):
+            for offset, scope in enumerate(["全事業合算", "UQJP", "FRCN"]):
+                self.assertIn(scope, figs[start + offset].texts[0].get_text())
+        self.assertEqual(len(figs[1].axes[1].collections[0].get_offsets()), 3)
+        self.assertEqual(len(figs[5].axes[1].patches), 1)
+        self.assertEqual(figs[9].axes[1].patches[0].get_width(), 50)
+        self.assertFalse(figs[10].axes[1].patches)
