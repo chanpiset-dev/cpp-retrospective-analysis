@@ -15,6 +15,13 @@ def reset():
     # 削除だけでは次の再実行でブラウザ側の選択値が復活する。
     st.session_state.update(
         filter_ut=UT[0],
+        t_promo=False,
+        t_flat=False,
+        t_mode="意思入れ率・方向",
+        t_direction="両方向",
+        t_index="中央値",
+        t_new=False,
+        t_overlay=True,
         overview_rate="意思入れあり集約率",
         overview_mode="件数",
         overview_period="全期間",

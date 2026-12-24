@@ -15,6 +15,7 @@ from dashboard.components.sidebar import PAGES, sidebar
 from dashboard.data_logic import populations
 from dashboard.data_source import load_data
 from dashboard.logic.classification import classify
+from dashboard.views import timing
 from dashboard.views.overview import render
 
 st.set_page_config(page_title="CPP｜意思入れ分析", layout="wide")
@@ -32,6 +33,7 @@ h2{font-size:1.27rem!important;padding:.5rem 0 0!important}
 .kpi{background:#1c293c;border:1px solid #34445a;border-radius:10px;padding:15px}
 .kpi span,.kpi small{color:#b8c6d8;font-size:13px}
 .kpi b{display:block;font-size:clamp(23px,2.25vw,36px);font-variant-numeric:tabular-nums;margin:4px 0}
+.timing-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:1150px){.kpis{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:650px){.kpis{grid-template-columns:repeat(2,1fr)}.kpi{padding:10px}}
 </style>""",
@@ -68,7 +70,9 @@ if not standard:
         + " ／ 同値3週以上を"
         + ("含む" if scenario.include_flat else "除外")
     )
-if page != PAGES[0]:
+if page == PAGES[1]:
+    timing.controls()
+if page in PAGES[2:]:
     st.info(
         f"この画面は Phase {PAGES.index(page) + 3} で実装予定です。分析条件は全体サマリーに引き継がれます。"
     )
@@ -83,4 +87,7 @@ else:
     missing = sorted(set(filters.seasons) - set(target.yrssn))
     if missing:
         st.info("対象なし　" + "、".join(missing))
-    render(target)
+    if page == PAGES[1]:
+        timing.render(target)
+    else:
+        render(target)
