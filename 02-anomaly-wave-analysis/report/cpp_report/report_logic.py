@@ -19,6 +19,7 @@ PEAK_NEAR_WEEKS = 2
 
 # 名前 -> (SQLファイル, 必須列)
 QUERIES = {
+    "core": ("q14_core_category.sql", "bu_cd bu_name yrssn dept_cd_name core_category period_id items adjusted_items weeks adjusted up_n down_n plan_qty".split()),
     "context": ("q12_context.sql", "bu_cd bu_name yrssn view_id pos flag band n current_n outside_n hits up_n down_n high_n extreme_n median_idx".split()),
     "runs": ("q13_runs.sql", "bu_cd bu_name yrssn view_id pos band exact_idx n items_n sum_w longest half_n full_n one_n".split()),
     "periods": ("q11_periods.sql", ["bu_cd", "bu_name", "yrssn", "period_id", "items", "adjusted_items",
@@ -70,7 +71,7 @@ def prepare(name, frame):
             x[col] = x[col].astype("int64") if pd.api.types.is_integer_dtype(dtype) and not x[col].isna().any() \
                 else x[col].astype("float64")
         elif dtype == object and col not in ("bu_cd", "bu_name", "yrssn", "dept_cd_name", "sls_sum_id",
-                                              "index_band", "reason", "index_direction", "sales_week"):
+                                              "core_category", "index_band", "reason", "index_direction", "sales_week"):
             try:
                 x[col] = pd.to_numeric(x[col])
             except (ValueError, TypeError):
@@ -216,6 +217,14 @@ def check_frames(frames):
     weeks = runs[runs.view_id==0].groupby(keys).sum_w.sum()
     checks["図10：区間の合計週数と最大区間の集約数"] = bool(weeks.index.equals(base.index)
         and weeks.eq(base.weeks).all() and counts[1].eq(base["items"]).all() and counts[2].eq(base["items"]).all())
+    core = frames["core"]
+    dims = ["bu_cd", "yrssn", "period_id"]
+    counts = ["items", "adjusted_items", "weeks", "adjusted", "up_n", "down_n"]
+    actual = core.groupby(dims)[counts].sum().sort_index()
+    expected = periods[periods.bu_cd != "99"].set_index(dims)[counts].sort_index()
+    checks["図12と図3aの期間別件数が一致"] = actual.astype(float).equals(expected.astype(float))
+    checks["図12の方向内訳とキー"] = (not core.duplicated(dims + ["dept_cd_name", "core_category"]).any()
+                                  and (core.up_n + core.down_n == core.adjusted).all())
     return checks
 
 

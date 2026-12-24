@@ -54,7 +54,7 @@ def make_weekly(n_per_group=40, seed=0):
                     prom[rng.integers(0, N_WEEKS - 2):][:2] = 1
                 for w, q, a, p in zip(weeks, qty, idx, prom):
                     rows.append(dict(
-                        bu_cd=BU_CODES[bu], bu_name=bu, sls_sum_id=sid, yrssn=yrssn, dept_cd_name=dept,
+                        bu_cd=BU_CODES[bu], bu_name=bu, sls_sum_id=sid, yrssn=yrssn, dept_cd_name=dept, core_category="UT" if i % 7 == 0 else f"商品群{i % 4 + 1}",
                         eligible_min_sale_st_date=weeks[i % 4] + pd.Timedelta(days=2),
                         snapshot_week=pd.Timestamp("2025-08-25"), sales_week=w, adjst_val=a, sls_qty=q,
                         prom_perd=p, mkdn_rtio=0.0,
@@ -252,6 +252,18 @@ def make_frames(top_n=10, rank_by="total", n_per_group=40, seed=0, top_n_per_dep
     frames["peak_offset"] = frames["peak_offset"].merge(peak_statistics(w), on=key+["weeks_from_peak"], validate="1:1")
     frames["launch"] = launch_weeks(w)
     frames["distribution"] = synthetic_distribution(w)
+    start = pd.to_datetime(w.eligible_min_sale_st_date).dt.to_period("W-SUN").dt.start_time
+    launch = ((w.sales_week - start).dt.days // 7).between(0, 3)
+    parts = []
+    for pid, d in enumerate([w, w[launch], w[w.weeks_from_peak.abs() <= 2]]):
+        a = d.adjst_val.where(d.is_adjusted)
+        parts.append(d.assign(hit=d.sls_sum_id.where(d.is_adjusted), up=a.ge(1.1), down=a.le(.9))
+                     .groupby(key + ["dept_cd_name", "core_category"], as_index=False)
+                     .agg(items=("sls_sum_id", "nunique"), adjusted_items=("hit", "nunique"),
+                          weeks=("sls_sum_id", "size"), adjusted=("is_adjusted", "sum"),
+                          up_n=("up", "sum"), down_n=("down", "sum"), plan_qty=("sls_qty", "sum"))
+                     .assign(period_id=pid))
+    frames["core"] = pd.concat(parts, ignore_index=True)
     return {k: prepare(k, v) for k, v in frames.items()}
 
 

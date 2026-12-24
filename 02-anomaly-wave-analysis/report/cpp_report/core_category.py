@@ -1,0 +1,331 @@
+"""図12。部門とコアカテゴリの組を比較し、率は件数から再計算する。"""
+
+from itertools import zip_longest
+
+import numpy as np
+import pandas as pd
+from matplotlib import pyplot as plt
+from matplotlib.ticker import PercentFormatter
+
+from . import heatmap_style as hm, report_logic as rl, report_plots as rp
+
+KEY = ["dept_cd_name", "core_category"]
+COUNTS = ["items", "adjusted_items", "weeks", "adjusted", "up_n", "down_n", "plan_qty"]
+PERIODS = ["全期間", "初期4週", "ピーク±2週"]
+
+
+def ratio(a, b):
+    return a / b.where(b > 0)
+
+
+def aggregate(raw, dims):
+    d = raw.groupby(dims, dropna=False, as_index=False)[COUNTS].sum()
+    d["item_rate"] = ratio(d.adjusted_items, d["items"])
+    d["week_rate"] = ratio(d.adjusted, d.weeks)
+    d["up_share"] = ratio(d.up_n, d.adjusted)
+    return d
+
+
+def details(raw):
+    dims = ["bu_cd", "bu_name", "yrssn", "period_id", "dept_cd_name"]
+    d = aggregate(raw, dims + ["core_category"])
+    peers = d.groupby(dims, dropna=False)[COUNTS].transform("sum") - d[COUNTS]
+    for col in ["items", "weeks", "adjusted"]:
+        d["peer_" + col] = peers[col]
+    d["peer_rate"] = ratio(d.peer_adjusted, d.peer_weeks)
+    d["gap_pt"] = 100 * (d.week_rate - d.peer_rate)
+    d["period"] = d.period_id.map(dict(enumerate(PERIODS)))
+    return d
+
+
+def select(d, minimum, limit, focus):
+    """各季の上位・下位・数量・事業間差から交互に抽出。"""
+    if minimum < 1 or limit < 1:
+        raise ValueError("最小集約数と表示上限は1以上")
+    full = d[d.period_id == 0]
+    total = aggregate(full, ["yrssn"] + KEY)
+    valid = total[total["items"] >= minimum]
+    chosen = list(
+        dict.fromkeys(
+            (dep, cat)
+            for cat in focus
+            for dep in sorted(full.loc[full.core_category == cat, "dept_cd_name"].unique())
+        )
+    )
+    queues = []
+    for season in rl.SEASONS:
+        g = valid[valid.yrssn == season].set_index(KEY)
+        bu = full[(full.yrssn == season) & (full["items"] >= minimum)]
+        rates = bu.groupby(KEY).week_rate
+        spread = (rates.max() - rates.min())[rates.count() >= 2]
+        for values in [g.item_rate, -g.item_rate, g.plan_qty, spread]:
+            queues.append(values.sort_values(ascending=False, kind="stable").index.tolist())
+    for row in zip_longest(*queues):
+        for key in row:
+            if len(chosen) >= limit:
+                return chosen
+            if key and key not in chosen:
+                chosen.append(key)
+    return chosen
+
+
+def label(key):
+    dep, cat = key
+    return f"{str(dep).split(':')[0]}  {cat}"
+
+
+def page(letter, title, note, height):
+    fig, axes = plt.subplots(1, 2, figsize=(16.5, height))
+    fig.text(0.025, 1 - 0.34 / height, f"図12{letter}　{title}", fontsize=16, weight="bold")
+    fig.text(0.025, 1 - 0.65 / height, note, fontsize=10)
+    fig.text(0.02, 0.1 / height, rp.PRIORITY_NOTE + " " + rp.FOOTER_EXTRA, fontsize=7, color=rp.MUTED)
+    fig.subplots_adjust(left=0.15, right=0.97, top=1 - 1.18 / height, bottom=0.72 / height, wspace=0.48)
+    for ax, season in zip(axes, rl.SEASONS):
+        ax.set_title(season, weight="bold")
+    return fig, axes
+
+
+def empty(ax):
+    ax.text(0.5, 0.5, "該当なし", transform=ax.transAxes, ha="center")
+    ax.set_axis_off()
+
+
+def overview(full, chosen, focus):
+    fig, axes = page(
+        "a",
+        "全コアカテゴリの広がりと頻度",
+        "1点＝部門×コアカテゴリ。面積は計画数量に比例。破線は各季の全体率。注目カテゴリと表示順上位にラベルを付記。",
+        8,
+    )
+    depts = sorted(full.dept_cd_name.unique())
+    colors = dict(zip(depts, plt.cm.turbo(np.linspace(0.05, 0.95, len(depts)))))
+    ymax = min(1, max(0.1, np.ceil(full.week_rate.max() * 10) / 10))
+    scale = max(1, full.plan_qty.max())
+    fig.subplots_adjust(left=0.075, right=0.96, wspace=0.22, bottom=0.23)
+    for ax, season in zip(axes, rl.SEASONS):
+        g = full[full.yrssn == season].set_index(KEY)
+        if g.empty:
+            empty(ax)
+            continue
+        ax.axvline(g.adjusted_items.sum() / g["items"].sum(), ls="--", color=".55")
+        ax.axhline(g.adjusted.sum() / g.weeks.sum(), ls="--", color=".55")
+        ax.scatter(
+            g.item_rate,
+            g.week_rate,
+            s=900 * g.plan_qty.clip(lower=0) / scale,
+            c=[colors[k[0]] for k in g.index],
+            alpha=0.68,
+            edgecolors="white",
+        )
+        occupied = []
+        for key in chosen:
+            if key not in g.index or (len(occupied) >= 5 and key[1] not in focus):
+                continue
+            x, y = g.loc[key, ["item_rate", "week_rate"]]
+            if any(abs(x - u) < 0.24 and abs(y - v) < 0.065 * ymax for u, v in occupied):
+                continue
+            ax.annotate(
+                label(key),
+                (x, y),
+                xytext=(-5 if x > 0.7 else 5, 5),
+                textcoords="offset points",
+                ha="right" if x > 0.7 else "left",
+                fontsize=8,
+            )
+            occupied.append((x, y))
+        ax.set(
+            xlim=(-0.04, 1.04),
+            ylim=(-0.04 * ymax, 1.09 * ymax),
+            xlabel="1週以上意思入れありの集約率",
+            ylabel="意思入れ率（集約×週）",
+        )
+        for axis in (ax.xaxis, ax.yaxis):
+            axis.set_major_formatter(PercentFormatter(1))
+    handles = [
+        plt.Line2D([], [], marker="o", ls="", color=c, label=str(k).split(":")[0])
+        for k, c in colors.items()
+    ]
+    fig.legend(
+        handles=handles,
+        title="部門",
+        loc="lower center",
+        bbox_to_anchor=(0.5, 0.04),
+        ncol=min(14, len(handles)),
+        fontsize=8,
+        frameon=False,
+    )
+    return fig
+
+
+def ranking(full, minimum, top):
+    fig, axes = page(
+        "b",
+        "意思入れあり集約率の上位・下位",
+        f"全事業合算で対象{minimum}集約以上。各季の上位・下位を最大{top}件ずつ表示（重複なし）。括弧内はあり集約数／対象集約数。",
+        max(5, 0.58 * top + 2),
+    )
+    for ax, season in zip(axes, rl.SEASONS):
+        g = full[(full.yrssn == season) & (full["items"] >= minimum)].set_index(KEY)
+        g = g.sort_values("item_rate", ascending=False, kind="stable")
+        if g.empty:
+            empty(ax)
+            continue
+        n = min(top, (len(g) + 1) // 2)
+        g = pd.concat([g.head(n), g.iloc[n:].tail(top)])
+        y = np.arange(len(g)) + 0.55 * (np.arange(len(g)) >= n)
+        bars = ax.barh(y, g.item_rate, color=["#185e88"] * n + ["#7abfb4"] * (len(g) - n))
+        ax.bar_label(
+            bars,
+            labels=[
+                f" {r.item_rate:.1%} ({r.adjusted_items:.0f}/{r.items:.0f})" for r in g.itertuples()
+            ],
+            fontsize=8,
+        )
+        ax.set_yticks(y, [label(k) for k in g.index], fontsize=8)
+        ax.set_xlim(0, 1.35)
+        ax.set_xticks(np.arange(0, 1.01, 0.25))
+        ax.xaxis.set_major_formatter(PercentFormatter(1))
+        ax.invert_yaxis()
+        ax.legend(
+            handles=[
+                plt.Rectangle((0, 0), 1, 1, color=c, label=l)
+                for c, l in [("#185e88", "上位"), ("#7abfb4", "下位")]
+            ],
+            loc="lower right",
+            fontsize=8,
+        )
+    return fig
+
+
+def matrix(d, chosen, minimum, by_business):
+    if by_business:
+        cols = rl.bu_list(d)
+        title = "事業別の意思入れあり集約率"
+        note = "全期間に1週以上意思入れありの集約数 ÷ 対象集約数。括弧内は対象集約数。"
+    else:
+        cols = [s + "\n" + v for s in PERIODS for v in ["意思入れ率", "上方割合"]]
+        title = "時期別の意思入れ率と上方割合"
+        note = "全事業合算。分母は順に対象集約×週、意思入れあり集約×週（括弧内）。上方は指数1.1以上。初期とピークは重複し得る。"
+    fig, axes = page(
+        "c" if by_business else "d",
+        title,
+        note + f" * は対象{minimum}集約未満。",
+        max(5, 0.4 * len(chosen) + 2.2),
+    )
+    hm.missing_key(fig)
+    fig.subplots_adjust(bottom=1.12 / fig.get_figheight())
+    for ax, season in zip(axes, rl.SEASONS):
+        if not chosen:
+            empty(ax)
+            continue
+        g = d[d.yrssn == season]
+        if by_business:
+            g = g[g.period_id == 0].set_index(KEY + ["bu_name"])
+        else:
+            g = aggregate(g, KEY + ["period_id"]).set_index(KEY + ["period_id"])
+        values = np.full((len(chosen), len(cols)), np.nan)
+        for i, key in enumerate(chosen):
+            for j, col in enumerate(cols):
+                idx = (*key, col if by_business else j // 2)
+                if idx not in g.index:
+                    continue
+                r = g.loc[idx]
+                val, den = (
+                    (r.item_rate, r["items"])
+                    if by_business
+                    else ((r.week_rate, r.weeks) if j % 2 == 0 else (r.up_share, r.adjusted))
+                )
+                if pd.notna(val):
+                    values[i, j] = val
+                    star = "*" if r["items"] < minimum else ""
+                    ax.text(
+                        j,
+                        i,
+                        f"{val:.0%}{star}\n({den:.0f})",
+                        ha="center",
+                        va="center",
+                        color=hm.text_color(val),
+                        fontsize=8,
+                    )
+        im = hm.draw_rate(ax, values)
+        ax.set_xticks(range(len(cols)), cols, fontsize=8)
+        ax.set_yticks(range(len(chosen)), list(map(label, chosen)), fontsize=8)
+    if chosen:
+        fig.colorbar(
+            im,
+            cax=fig.add_axes([0.41, 0.53 / fig.get_figheight(), 0.24, 0.09 / fig.get_figheight()]),
+            orientation="horizontal",
+            format=PercentFormatter(1),
+        ).ax.tick_params(labelsize=7)
+    return fig
+
+
+def comparison(d, chosen, minimum):
+    fig, axes = page(
+        "e",
+        "同じ事業・部門の他カテゴリとの意思入れ率の差",
+        "全期間。対象－他カテゴリ（ポイント）。比較可能な事業のみ、対象の集約×週数で両率を加重平均。括弧内は対象集約数／比較できた事業数。",
+        max(5, 0.33 * len(chosen) + 2),
+    )
+    extent = 0
+    for ax, season in zip(axes, rl.SEASONS):
+        g = d[(d.yrssn == season) & (d.period_id == 0) & d.gap_pt.notna()]
+        stats = (
+            g.assign(weighted=g.gap_pt * g.weeks)
+            .groupby(KEY)
+            .agg(
+                total=("weighted", "sum"),
+                weeks=("weeks", "sum"),
+                n=("items", "sum"),
+                bu=("bu_cd", "size"),
+            )
+        )
+        if not chosen:
+            empty(ax)
+            continue
+        ax.axvline(0, color=".5", lw=1)
+        for i, key in enumerate(chosen):
+            if key not in stats.index:
+                ax.text(
+                    0, i, "比較対象なし", ha="center", va="center", fontsize=8, backgroundcolor="white"
+                )
+                continue
+            r = stats.loc[key]
+            gap = r.total / r.weeks
+            ax.barh(i, gap, color="#25678b", height=0.62)
+            extent = max(extent, abs(gap))
+            suffix = "*" if r.n < minimum else ""
+            ax.annotate(
+                f"{gap:+.1f} ({r.n:.0f}/{r.bu:.0f}){suffix}",
+                (gap, i),
+                xytext=(-3 if gap < 0 else 3, 0),
+                textcoords="offset points",
+                va="center",
+                ha="right" if gap < 0 else "left",
+                fontsize=8,
+            )
+        ax.set_yticks(range(len(chosen)), list(map(label, chosen)), fontsize=8)
+        ax.set(ylim=(len(chosen) - 0.5, -0.5), xlabel=f"差（ポイント）　* 対象{minimum}集約未満")
+    bound = max(5, np.ceil(extent * 1.65))
+    for ax in axes:
+        ax.set_xlim(-bound, bound)
+    return fig
+
+
+def build(raw, minimum=5, top=10, limit=20, focus=("UT",)):
+    if top < 1:
+        raise ValueError("ランキング件数は1以上")
+    d = details(raw)
+    chosen = select(d, minimum, limit, focus)
+    d["focus"] = d.core_category.isin(focus)
+    d["display_order"] = (
+        pd.MultiIndex.from_frame(d[KEY]).map({k: i + 1 for i, k in enumerate(chosen)}).astype("Int64")
+    )
+    full = aggregate(d[d.period_id == 0], ["yrssn"] + KEY)
+    return d, [
+        overview(full, chosen, focus),
+        ranking(full, minimum, top),
+        matrix(d, chosen, minimum, True),
+        matrix(d, chosen, minimum, False),
+        comparison(d, chosen, minimum),
+    ]
