@@ -197,15 +197,17 @@ def ranking(full, minimum, top):
     return fig
 
 
-def matrix(d, chosen, minimum, by_business):
+def matrix(d, chosen, minimum, by_business, business=None):
     if by_business:
         cols = rl.bu_list(d)
         title = "事業別の意思入れあり集約率"
         note = "全期間に1週以上意思入れありの集約数 ÷ 対象集約数。括弧内は対象集約数。"
     else:
         cols = [s + "\n" + v for s in PERIODS for v in ["意思入れ率", "上方割合"]]
-        title = "時期別の意思入れ率と上方割合"
-        note = "全事業合算。分母は順に対象集約×週、意思入れあり集約×週（括弧内）。上方は指数1.1以上。初期とピークは重複し得る。"
+        if business is not None:
+            d = d[d.bu_name == business]
+        title = f"時期別の意思入れ率と上方割合　{business or '全事業合算'}"
+        note = "分母は順に対象集約×週、意思入れあり集約×週（括弧内）。上方は指数1.1以上。初期とピークは重複し得る。"
     fig, axes = page(
         "c" if by_business else "d",
         title,
@@ -312,7 +314,7 @@ def comparison(d, chosen, minimum):
     return fig
 
 
-def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, per_page=30):
+def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, per_page=30, split_business=False):
     if top < 1:
         raise ValueError("ランキング件数は1以上")
     if type(per_page) is not int or per_page < 1:
@@ -333,9 +335,7 @@ def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, pe
     d["display_page"] = (d.display_order - 1) // per_page + 1
     figures = [overview(full, selected, focus), ranking(full, minimum, top)]
     chunks = [chosen[i:i + per_page] for i in range(0, len(chosen), per_page)] or [[]]
-    for draw in (lambda keys: matrix(d, keys, minimum, True),
-                 lambda keys: matrix(d, keys, minimum, False),
-                 lambda keys: comparison(d, keys, minimum)):
+    def render(draw):
         group = []
         for number, keys in enumerate(chunks, 1):
             fig = draw(keys)
@@ -344,6 +344,14 @@ def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, pe
                 title.set_text(f"{title.get_text()}（{number}/{len(chunks)}）")
             group.append(fig)
         figures.extend(group)
+        return group
+
+    render(lambda keys: matrix(d, keys, minimum, True))
+    render(lambda keys: matrix(d, keys, minimum, False))
+    if split_business:
+        for bu in rl.bu_list(d):
+            render(lambda keys, bu=bu: matrix(d, keys, minimum, False, business=bu))
+    group = render(lambda keys: comparison(d, keys, minimum))
     # 図12eではページをまたいでも棒の長さが比較できるようにする。
     bound = max(fig.axes[0].get_xlim()[1] for fig in group)
     for fig in group:

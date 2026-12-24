@@ -66,3 +66,15 @@ class CoreTests(unittest.TestCase):
         for invalid in (0, -1, 1.5, True):
             with self.assertRaises(ValueError):
                 cc.build(sample(), per_page=invalid)
+
+    def test_business_periods(self):
+        raw = sample()
+        _, figs = cc.build(raw, show_all=True, split_business=True)
+        self.assertEqual(len(figs), 7)
+        for fig, name, rate in zip(figs[3:6], ["全事業合算", "UQJP", "FRCN"], [4/12, 3/4, 1/8]):
+            self.assertIn(name, fig.texts[0].get_text())
+            values = fig.axes[1].images[0].get_array()
+            self.assertAlmostEqual(values[0, 0], rate)
+            self.assertEqual(values[0, 1], 1)
+            self.assertTrue(values.mask[0, 2])
+        self.assertTrue(figs[5].axes[1].images[0].get_array().mask[1, 0])
