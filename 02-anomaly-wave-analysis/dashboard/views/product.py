@@ -103,26 +103,6 @@ def open_item(key):
     st.session_state.update(drill_key=key, page=PAGES[3])
 
 
-def drill(target):
-    key = st.session_state.get("drill_key")
-    if key is not None:
-        matched = target.loc[target[ITEM].eq(list(key)).all(axis=1)]
-        if len(matched):
-            r = matched.iloc[0]
-            st.write(
-                f"{r.bu_name} ／ {r.yrssn} ／ {r.dept_cd_name} ／ {r.core_category}"
-            )
-            st.subheader(f"販売集約ID　{r.sls_sum_id}")
-        else:
-            st.info("選択した集約は現在の条件の対象外です。")
-    st.info("個別波形と週別明細は Phase 6 で追加予定です。")
-    st.button(
-        "商品属性分析に戻る",
-        on_click=st.session_state.update,
-        args=({"page": PAGES[2]},),
-    )
-
-
 def detail(target, visible, gaps, key):
     season, dept, category = key
     sub = focus(target, key)
@@ -220,7 +200,11 @@ def render(target, peers, raw, filters):
     keys = list(points[KEY].itertuples(index=False, name=None))
     if state.get("product_context") != (filters, state.scenario):
         state.product_context = (filters, state.scenario)
-        choose(state.get("product_key") if state.get("product_key") in keys else None)
+        # 判定の変更で一覧を更新しても、同じカテゴリの集約への導線は維持する。
+        if state.get("product_key") in keys:
+            state.product_version += 1
+        else:
+            choose(None)
     if state.get("product_key") not in keys and state.get("product_key") is not None:
         choose(None)
     chosen = state.get("product_key")

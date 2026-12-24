@@ -13,7 +13,7 @@ def reset():
         product_key=None, drill_key=None, product_context=None, minimum_1=1, minimum_5=5
     )
     for key in list(st.session_state):
-        if key.startswith(("filter_", "overview_")) or key == "scenario":
+        if key.startswith(("filter_", "overview_", "drill_")) or key == "scenario":
             del st.session_state[key]
     # 削除だけでは次の再実行でブラウザ側の選択値が復活する。
     st.session_state.update(
