@@ -1,10 +1,31 @@
 """画面④。表示変更は集約の全週と元の判定を保持する。"""
 
+from html import escape
+from unicodedata import east_asian_width
+
 import streamlit as st
 from dashboard.components.charts import draw
 from dashboard.components.drilldown_charts import LAYERS, REASONS, waveform
 from dashboard.components.sidebar import PAGES
 from dashboard.logic.drilldown import AXES, axis_mode, choices, export_frame, weekly
+
+
+def chart_title(row, mode):
+    """PNGにも属性を残す。全角を2文字分として、長い属性名は省略せず折り返す。"""
+    lines = []
+    for text in (
+        f"{row.sls_sum_id} ｜ {row.bu_name} ・ {row.yrssn} ｜ 週別計画と指数（{mode}）",
+        f"部門　{row.dept_cd_name}　｜　コアカテゴリ　{row.core_category}",
+    ):
+        start = width = 0
+        for i, char in enumerate(text):
+            size = 2 if east_asian_width(char) in "WF" else 1
+            if width + size > 62:
+                lines.append(text[start:i])
+                start, width = i, 0
+            width += size
+        lines.append(text[start:])
+    return "<br>".join(escape(line, quote=False) for line in lines)
 
 
 def render(target):
@@ -80,12 +101,14 @@ def render(target):
             ("0以下を含むため" if axis == "対数" else "最大指数が5を超えるため")
             + "、絶対値1まで線形、それ以上は対数で表示します。目盛りは元の指数です。"
         )
+    title = chart_title(r, mode)
+    extra = 24 * title.count("<br>")
     draw(
         waveform(d, mode, layers),
         "individual",
-        f"{r.sls_sum_id}　｜　週別計画と指数（{mode}）",
-        600,
-        top_margin=92,
+        title,
+        600 + extra,
+        top_margin=92 + extra,
     )
     if "標準判定帯" in layers or "選択判定帯" in layers:
         st.markdown(

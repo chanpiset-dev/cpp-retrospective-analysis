@@ -108,3 +108,25 @@ def test_navigation(monkeypatch):
     assert not app.exception and len(app.dataframe[0].value) == 26
     app.multiselect(key="filter_season").set_value(["26Sp"]).run()
     assert not app.exception and len(app.get("plotly_chart")) == 0
+
+
+def test_png_title(sample):
+    from html import unescape
+
+    from dashboard.views.drilldown import chart_title
+
+    row = sample.iloc[0].copy()
+    row["core_category"] = "A&B <試験>" + "長い商品属性" * 10
+    title = chart_title(row, "対数")
+    assert title.count("<br>") >= 2
+    assert "A&amp;B &lt;試験&gt;" in title
+    plain = unescape(title.replace("<br>", ""))
+    for value in (
+        row.sls_sum_id,
+        row.bu_name,
+        row.yrssn,
+        row.dept_cd_name,
+        row.core_category,
+        "対数",
+    ):
+        assert value in plain
