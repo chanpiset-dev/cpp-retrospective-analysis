@@ -119,20 +119,28 @@ def _focus_labels(ax, g, focus, ymax, scale):
 
 
 
-def overview(full, chosen, focus, scope="全事業合算", reference=None):
+def overview(full, chosen, focus, scope="全事業合算", reference=None, bubble_scale="business"):
+    if reference is None:
+        scale_note = "全事業合算の両季共通"
+    elif bubble_scale == "business":
+        scale_note = "事業内で両季共通・事業間の面積比較不可"
+    else:
+        scale_note = "全事業・両季共通"
     counts = full[full.core_category.isin(focus)].groupby("yrssn").size()
     height = max(8, 2.5 + .36 * max(counts, default=0))
     fig, axes = page(
         "a",
         f"全コアカテゴリの広がりと頻度　{scope}",
-        "1点＝部門×コアカテゴリ。面積は計画数量に比例（事業別ページ間で共通尺度）。破線は各季の全体率。黒枠・黄色ラベルは注目カテゴリ（部門別）。",
+        f"1点＝部門×コアカテゴリ。面積は計画数量に比例（{scale_note}）。破線は各季の全体率。黒枠・黄色ラベルは注目カテゴリ（部門別）。",
         height,
     )
     reference = full if reference is None else reference
     depts = sorted(reference.dept_cd_name.unique())
     colors = dict(zip(depts, plt.cm.turbo(np.linspace(0.05, 0.95, len(depts)))))
     ymax = min(1, max(0.1, np.ceil(reference.week_rate.max() * 10) / 10))
-    scale = max(1, reference.plan_qty.max())
+    # 軸・部門色は全事業共通。面積の基準だけを切り替え、季別分割前に決める。
+    size_data = full if bubble_scale == "business" else reference
+    scale = max(1, size_data.plan_qty.max())
     gutter = max((len(label(k)) for k in full[KEY].itertuples(index=False, name=None)
                   if k[1] in focus), default=0)
     margin = .04 + min(gutter, 10) * .008
@@ -359,7 +367,9 @@ def comparison(d, chosen, minimum, business=None):
 
 
 def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, per_page=30, split_business=False,
-          split_overview=False, split_ranking=False, split_comparison=False):
+          split_overview=False, split_ranking=False, split_comparison=False, bubble_scale="business"):
+    if bubble_scale not in ("business", "global"):
+        raise ValueError("CORE_CAT_BUBBLE_SCALE は business または global を指定してください")
     if top < 1:
         raise ValueError("ランキング件数は1以上")
     if type(per_page) is not int or per_page < 1:
@@ -390,7 +400,7 @@ def build(raw, minimum=5, top=10, limit=20, focus=("UT",), *, show_all=False, pe
         for bu in businesses:
             part = by_bu[by_bu.bu_name == bu]
             labels = regular_labels(part)
-            figures.append(overview(part, labels, focus, bu, reference=by_bu))
+            figures.append(overview(part, labels, focus, bu, reference=by_bu, bubble_scale=bubble_scale))
     figures.append(ranking(full, minimum, top))
     if split_ranking:
         for bu in businesses:

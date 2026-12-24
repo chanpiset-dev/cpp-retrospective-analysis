@@ -114,3 +114,19 @@ class CoreTests(unittest.TestCase):
             self.assertIn("11  OUTER", spring)
             self.assertIn("11  OUTER", summer)
             self.assertEqual(sum(t.endswith("  UT") for t in summer), 5)
+
+    def test_bubble_scale_across_seasons_and_businesses(self):
+        raw = pd.concat([
+            sample().iloc[[0, 3]].assign(yrssn=season, plan_qty=qty)
+            for season, qty in [("26Sp", [1000, 100]), ("26Su", [500, 25])]
+        ])
+        for mode, expected in [("business", [900, 225]), ("global", [90, 22.5])]:
+            _, figs = cc.build(raw, split_overview=True, bubble_scale=mode)
+            sizes = [[ax.collections[0].get_sizes()[0] for ax in fig.axes] for fig in figs[:3]]
+            self.assertEqual(sizes[1], [900, 450])
+            self.assertEqual(sizes[2], expected)
+            self.assertAlmostEqual(sizes[0][1], 900 * 525 / 1100)
+            self.assertEqual(figs[1].axes[0].get_ylim(), figs[2].axes[0].get_ylim())
+            plt.close("all")
+        with self.assertRaises(ValueError):
+            cc.build(raw, bubble_scale="season")
