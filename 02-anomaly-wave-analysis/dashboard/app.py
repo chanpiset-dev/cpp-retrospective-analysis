@@ -15,7 +15,7 @@ from dashboard.components.sidebar import PAGES, sidebar
 from dashboard.data_logic import populations
 from dashboard.data_source import load_data
 from dashboard.logic.classification import classify
-from dashboard.views import drilldown, product, timing
+from dashboard.views import drilldown, patterns, product, timing
 from dashboard.views.overview import render
 
 st.set_page_config(page_title="CPP｜意思入れ分析", layout="wide")
@@ -70,7 +70,7 @@ if not standard:
         + " ／ 同値3週以上を"
         + ("含む" if scenario.include_flat else "除外")
     )
-if page == PAGES[1]:
+if page in (PAGES[1], PAGES[4]):
     timing.controls()
 if page == PAGES[3]:
     drilldown.render(target)
@@ -84,5 +84,7 @@ else:
         timing.render(target)
     elif page == PAGES[2]:
         product.render(target, peers, raw, filters)
+    elif page == PAGES[4]:
+        patterns.render(raw, target, filters, scenario)
     else:
         render(target)

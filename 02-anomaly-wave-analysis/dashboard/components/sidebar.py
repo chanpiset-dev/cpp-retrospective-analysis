@@ -1,14 +1,16 @@
-"""4画面で共有するサイドバー。"""
+"""5画面で共有するサイドバー。"""
 
 import streamlit as st
 from dashboard.data_logic import Filters
 from dashboard.logic.classification import Scenario
 
-PAGES = ["全体サマリー", "時期・方向分析", "商品属性分析", "個別集約分析"]
+PAGES = ["全体サマリー", "時期・方向分析", "商品属性分析", "個別集約分析", "意思入れパターン分析"]
 UT = ["すべて", "UT", "UT以外"]
 
 
 def reset():
+    st.session_state.pat_epoch = st.session_state.get("pat_epoch", 0) + 1
+    st.session_state.pop("pat_choice", None)
     st.session_state.update(
         product_key=None, drill_key=None, product_context=None, minimum_1=1, minimum_5=5
     )
