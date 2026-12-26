@@ -2,6 +2,7 @@
 
 import hashlib
 import inspect
+from html import escape
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -15,6 +16,7 @@ from dashboard.logic import pattern_clusters as clusters
 from dashboard.logic.drilldown import axis_mode, choices, weekly
 from dashboard.logic.pattern_features import cluster_input, features
 from dashboard.logic.pattern_summary import compare, select
+from dashboard.logic.review import condition
 
 from . import review
 from .drilldown import chart_title
@@ -79,9 +81,14 @@ CORE = ["group", *ID, "plan_qty", "week_rate", "gap"]
 
 
 def csv(d, key):
+    # 週次明細は数万行。対応版ではクリックしたときだけ変換する。
+    def encode():
+        return d.to_csv(index=False).encode("utf-8-sig")
+
+    deferred = tuple(map(int, st.__version__.split(".")[:2])) >= (1, 69)
     st.download_button(
         "CSV保存",
-        d.to_csv(index=False).encode("utf-8-sig"),
+        encode if deferred else encode(),
         f"cpp_{key}.csv",
         "text/csv",
         key="csv_pat_" + key,
@@ -126,7 +133,7 @@ def baseline(token, _raw):
     return features(_raw)
 
 
-def overview(v, target, base, context, mode):
+def overview(v, target, base, context, mode, matrix_context):
     d = v.items
     metric = st.radio(
         "比較指標",
@@ -135,6 +142,7 @@ def overview(v, target, base, context, mode):
         horizontal=True,
         label_visibility="collapsed",
     )
+    st.caption("16分類はルール固定。分類方式の切替は下の週別図と一覧に適用します。")
     m = charts.matrix(d, metric)
     fig = charts.heat(
         m, ".0f" if metric == "集約数" else ".1%", [[0, "#293c55"], [1, BLUE]]
@@ -145,7 +153,7 @@ def overview(v, target, base, context, mode):
         st.info("両期間を観測できた集約がないため、16分類は対象なしです。")
         m[:] = float("nan")
     else:
-        charts.plot(fig, "matrix", "初期4週 × ピーク±2週 ｜ " + metric, context)
+        charts.plot(fig, "matrix", "初期4週 × ピーク±2週 ｜ " + metric, matrix_context)
     missing = d.pattern.str.contains("対象なし").sum()
     st.caption(
         f"母数 {len(d):,} 集約 ・ 計画数量 {d.plan_qty.sum():,.0f} ｜ 期間の観測なし {missing} 集約は枠外。両期間は重複する場合があります。"
@@ -336,7 +344,12 @@ def cluster(v, target, r, context, choice):
     )
     w = weekly(target, tuple(row[c] for c in ITEM))
     mode = axis_mode(w.adjst_val, "自動")
-    title = chart_title(w.iloc[0], mode)
+    kind = "全体代表" if row.representative else "選択内の近似例"
+    title = (
+        chart_title(w.iloc[0], mode)
+        + "<br>"
+        + escape(f"{g} ・ {kind} ｜ {condition(st.session_state.scenario)}")
+    )
     draw(
         waveform(w, mode, LAYERS),
         "pat_wave_" + str(row.sls_sum_id),
@@ -437,7 +450,7 @@ def impact(v, context, mode):
             450,
         )
     st.caption(
-        "5指標すべてで同等以上かつ1指標以上で上回る他群がない群を優先候補とします。未定義の群は図の対象外。予測誤差や改善効果は未評価です。"
+        "頻度・広がり・計画数量シェア・指数乖離・連続性を比較します。5指標すべてで同等以上かつ1指標以上で上回る他群がない群を優先候補とします。未定義の群は図の対象外。予測誤差や改善効果は未評価です。"
     )
     table(
         p,
@@ -470,11 +483,17 @@ def shortlist(v, context, mode):
     }
     with st.expander("抽出閾値の設定"):
         a, b, c = st.columns(3)
+        automatic = st.checkbox(
+            "数量下限を選択範囲の第3四分位数に合わせる", value=True, key="p5_auto_qty"
+        )
+        default_qty = max(0.01, float(v.items.plan_qty.quantile(0.75)))
+        if automatic or "p5_qty" not in st.session_state:
+            st.session_state.p5_qty = default_qty
         qty = a.number_input(
             "計画数量下限",
             min_value=0.01,
             key="p5_qty",
-            value=max(0.01, float(v.items.plan_qty.quantile(0.75))),
+            disabled=automatic,
         )
         run = b.number_input("通常範囲の連続週下限", 1, 100, 4, key="p5_run")
         normal = c.slider("通常・非販促の下限（%）", 1, 100, 80, key="p5_norm")
@@ -488,6 +507,13 @@ def shortlist(v, context, mode):
             max_adjusted_rate=rate / 100,
             min_excluded_share=exc / 100,
         )
+    )
+    d = d.assign(
+        min_qty=qty,
+        min_run=run,
+        min_normal_share=normal / 100,
+        max_adjusted_rate=rate / 100,
+        min_excluded_share=exc / 100,
     )
     counts = d[list(flags.values())].sum()
     fig = go.Figure(
@@ -527,7 +553,10 @@ def shortlist(v, context, mode):
             else candidates[candidates.reason == reason]
         )
         cols = ["reason", *CORE, "extreme_index", "extreme_week"]
-    st.caption(f"{len(choices(rows))} 集約 ｜ 候補理由ごとに表示")
+    st.caption(
+        f"{len(choices(rows))} 集約 ｜ "
+        + ("抽出条件に該当" if reason in flags else "理由が複数ある集約は複数行で表示")
+    )
     if not rows.empty:
         labels = choices(rows)
         a, b = st.columns([4, 1])
@@ -570,6 +599,17 @@ def render(raw, target, filters, scenario):
     if state.get("pat_scope") != scope:
         state.update(pat_scope=scope, pat_choice=None)
     choice = state.get("pat_choice")
+    model = (scope, choice)
+    changed = (
+        state.get("pat_display_model", model) != model and "pat_return" not in state
+    )
+    if changed:
+        # 同じ番号でも別モデルの群に対応する。ブラウザ側の旧値も解除する。
+        state.update(p5_group="すべて", p5_rule="すべて")
+        st.info(
+            "分類条件が変わったため、群を選び直してください。群番号は同じモデル内でのみ比較できます。"
+        )
+    state.pat_display_model = model
     try:
         result, pop = models(token, scenario, choice, raw)
     except (ValueError, RuntimeError) as error:
@@ -609,6 +649,11 @@ def render(raw, target, filters, scenario):
                     mode = "pattern"
             v = pop.view(filters, mode)
             d = v.items
+            if changed:
+                if i == 1 and d.adjusted.gt(0).any():
+                    state.p5_cluster = min(d.loc[d.adjusted.gt(0), "group"])
+                if i == 2:
+                    state.p5_impact = min(d.group)
             names = (
                 "・".join(sorted(d.bu_name.unique()))
                 if d.bu_name.nunique() <= 3
@@ -639,7 +684,14 @@ def render(raw, target, filters, scenario):
                 st.warning("5集約未満です。割合の解釈にご注意ください。")
             if i == 0:
                 overview(
-                    v, target, select(baseline(token, raw), filters), context, mode
+                    v,
+                    target,
+                    select(baseline(token, raw), filters)
+                    if scenario.include_promo or scenario.include_flat
+                    else d,
+                    context,
+                    mode,
+                    context.replace(f" ｜ {name} ｜ ", " ｜ 初期 × ピーク ｜ ", 1),
                 )
             elif i == 1:
                 cluster(v, target, result, context, choice)

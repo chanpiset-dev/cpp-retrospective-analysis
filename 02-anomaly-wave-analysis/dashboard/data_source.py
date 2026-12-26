@@ -47,6 +47,8 @@ def _cached(source, project, table, snapshot, version):
             from .sample.dummy_data import demo_cases
 
             return prepare(demo_cases())
+        if version == "weekly-load-test":
+            return prepare(synthetic(n_per_group=71))
         return prepare(synthetic())
     if source != "bigquery":
         raise ValueError("DATA_SOURCE は synthetic または bigquery を指定してください")
@@ -68,7 +70,10 @@ def load_data(*, refresh=False):
         os.getenv("GCP_PROJECT", ""),
         os.getenv("TASK_I_TABLE", ""),
         os.getenv("TASK_I_SNAPSHOT", ""),
-        "weekly-demo-6"
+        "weekly-load-test"
+        if os.getenv("CPP_LOAD_TEST") == "1"
+        and os.getenv("DATA_SOURCE", "synthetic") == "synthetic"
+        else "weekly-demo-6"
         if os.getenv("CPP_DEMO_CASES") == "1"
         and os.getenv("DATA_SOURCE", "synthetic") == "synthetic"
         else "weekly-v1",

@@ -15,7 +15,7 @@ from dashboard.components.sidebar import PAGES, sidebar
 from dashboard.data_logic import populations
 from dashboard.data_source import load_data
 from dashboard.logic.classification import classify
-from dashboard.views import drilldown, patterns, product, timing
+from dashboard.views import product, timing
 from dashboard.views.overview import render
 
 st.set_page_config(page_title="CPP｜意思入れ分析", layout="wide")
@@ -73,6 +73,8 @@ if not standard:
 if page in (PAGES[1], PAGES[3], PAGES[4]):
     timing.controls()
 if page == PAGES[3]:
+    from dashboard.views import drilldown, patterns
+
     drilldown.render(target, raw, filters, patterns)
 elif target.empty:
     st.info("対象なし。分析条件を変更するか、条件を初期化してください。")
@@ -85,6 +87,8 @@ else:
     elif page == PAGES[2]:
         product.render(target, peers, raw, filters)
     elif page == PAGES[4]:
+        from dashboard.views import patterns
+
         patterns.render(raw, target, filters, scenario)
     else:
         render(target)
