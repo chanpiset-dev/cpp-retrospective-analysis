@@ -100,6 +100,9 @@ def bubble_click(widget):
 
 
 def open_item(key):
+    for name in list(st.session_state):
+        if name.startswith("drill_"):
+            del st.session_state[name]
     st.session_state.update(drill_key=key, page=PAGES[3])
 
 

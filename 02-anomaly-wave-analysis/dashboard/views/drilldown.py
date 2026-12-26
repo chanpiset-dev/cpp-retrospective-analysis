@@ -7,7 +7,12 @@ import streamlit as st
 from dashboard.components.charts import draw
 from dashboard.components.drilldown_charts import LAYERS, REASONS, waveform
 from dashboard.components.sidebar import PAGES
+from dashboard.data_logic import ITEM
+from dashboard.logic.classification import classify
 from dashboard.logic.drilldown import AXES, axis_mode, choices, export_frame, weekly
+from dashboard.logic.review import condition
+
+from . import review
 
 
 def chart_title(row, mode):
@@ -28,21 +33,45 @@ def chart_title(row, mode):
     return "<br>".join(escape(line, quote=False) for line in lines)
 
 
-def render(target):
+def render(target, raw, filters, patterns):
     state = st.session_state
-    left, right = st.columns([3, 1])
-    right.button(
-        "商品属性分析に戻る",
-        on_click=state.update,
-        args=({"page": PAGES[2]},),
-        width="stretch",
-    )
+    origin = state.get("drill_origin")
+    if origin:
+        st.button("⑤ パターン分析に戻る", on_click=review.back)
+    else:
+        st.button(
+            "商品属性分析に戻る", on_click=state.update, args=({"page": PAGES[2]},)
+        )
     if target.empty:
         st.info("対象なし。サイドバーで分析条件を変更してください。")
         return
-    labels = choices(target)
+    token = patterns.fingerprint(raw)
+    scope = (token, state.scenario)
+    if state.get("pat_scope") != scope:
+        state.update(pat_scope=scope, pat_choice=None)
+    model_scope = (scope, state.get("pat_choice"))
+    if state.get("drill_model", model_scope) != model_scope:
+        state.drill_cluster = "すべて"
+        state.pop("drill_preview", None)
+        st.caption("判定またはモデルが変わったため、群の指定を解除しました。")
+    state.drill_model = model_scope
+    try:
+        result, pop = patterns.models(
+            token, state.scenario, state.get("pat_choice"), raw
+        )
+    except (ValueError, RuntimeError) as error:
+        st.error(f"分類できませんでした。{error}")
+        return
+    rows = review.controls(pop, filters)
+    if rows.empty:
+        st.info("対象なし。分類または抽出理由を変更してください。")
+        return
+    labels = choices(rows)
+    left = st.container()
     options = list(labels)
     current = state.get("drill_key")
+    if current is None:
+        current = options[0]
     if current not in labels:
         if current is not None:
             st.info(
@@ -53,6 +82,7 @@ def render(target):
         state.drill_picker = current
 
     def select():
+        state.pop("drill_preview", None)
         state.drill_key = state.drill_picker
 
     key = left.selectbox(
@@ -68,11 +98,43 @@ def render(target):
     if key is None:
         st.info("販売集約を選択するか、商品属性分析の一覧から開いてください。")
         return
-    d = weekly(target, key)
+    state.drill_key = key
+    selected = rows.set_index(ITEM).loc[key]
+    by_id = pop.items.set_index(ITEM)
+    group = selected.cluster
+    medoids = by_id[by_id.cluster.eq(group) & by_id.is_medoid]
+    medoid = medoids.index[0] if len(medoids) else None
+    rep = medoids.reset_index().iloc[0] if medoid else None
+    preview = state.get("drill_preview") == key and medoid and medoid not in labels
+    if preview:
+        st.info("絞り込み範囲外の全体代表を一時表示しています。")
+        st.button("元の品番に戻る", on_click=review.move, args=(key,))
+        key = medoid
+        d = weekly(classify(raw, state.scenario), key)
+    else:
+        review.navigation(options, key, medoid)
+        d = weekly(target, key)
+    item = by_id.loc[[key]].reset_index().iloc[0]
+    base = patterns.baseline(token, raw).set_index(ITEM).loc[key]
+    hint = result.profiles.set_index("cluster").loc[group, "hint"]
+    distance = "対象なし" if rep is None else f"{item.distance:.3f}"
+    reasons = "全体代表" if preview else " ・ ".join(selected.reasons) or "該当なし"
     r = d.iloc[0]
     st.subheader(
         f"{r.sls_sum_id}　｜　{r.bu_name} ・ {r.yrssn} ・ {r.dept_cd_name} ・ {r.core_category}"
     )
+    st.markdown(
+        f"**{item.pattern}**　｜　{group} ・ {hint}　｜　"
+        + ("代表品番" if item.is_medoid else f"代表距離 {distance}")
+    )
+    with st.expander("標準判定との比較・ヒアリング候補の理由"):
+        st.write(
+            f"標準　{base.pattern}（{base.week_rate:.1%}） → 選択　{item.pattern}（{item.week_rate:.1%}）"
+        )
+        st.write("候補理由　" + reasons)
+        st.caption(
+            "分類は初期 × ピーク。群番号は判定ごとに独立し、代表距離は全体の同一群内で比較します。"
+        )
     counts = [
         ("補正後計画数量", f"{d.sls_qty.sum():,.1f}"),
         ("意思入れあり", f"{d.is_adjusted_scenario.sum()} / {len(d)} 週"),
@@ -101,7 +163,8 @@ def render(target):
             ("0以下を含むため" if axis == "対数" else "最大指数が5を超えるため")
             + "、絶対値1まで線形、それ以上は対数で表示します。目盛りは元の指数です。"
         )
-    title = chart_title(r, mode)
+    metadata = escape(f"{item.pattern} ｜ {group} ｜ {condition(state.scenario)}")
+    title = chart_title(r, mode) + "<br>" + metadata
     extra = 24 * title.count("<br>")
     draw(
         waveform(d, mode, layers),
@@ -124,8 +187,17 @@ def render(target):
     st.caption(
         "標準判定は期間外を含む元の判定です。期間内連続週数は観測できる範囲だけを数えます。補正前の数量は取得・推定していません。"
     )
+    review.compare_items(
+        raw, item, rep, state.scenario, chart_title(r, "代表比較") + "<br>" + metadata
+    )
     st.header("週別詳細")
-    full = export_frame(d, state.scenario)
+    full = export_frame(d, state.scenario).assign(
+        標準分類=base.pattern,
+        選択分類=item.pattern,
+        クラスター=group,
+        代表距離=item.distance,
+        候補理由=reasons,
+    )
     changed = st.checkbox("判定理由が変わった週のみ表示", key="drill_changes")
     shown = full.loc[d.changed] if changed else full
     if shown.empty:
@@ -144,7 +216,7 @@ def render(target):
     st.download_button(
         "全週のCSVを保存",
         full.to_csv(index=False).encode("utf-8-sig"),
-        "cpp_individual.csv",
+        f"cpp_individual_{r.sls_sum_id}.csv",
         "text/csv",
     )
     st.caption(

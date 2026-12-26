@@ -9,7 +9,6 @@ import streamlit as st
 from dashboard.components import pattern_charts as charts
 from dashboard.components.charts import BLUE, PURPLE, TEAL, draw
 from dashboard.components.drilldown_charts import LAYERS, waveform
-from dashboard.components.sidebar import PAGES
 from dashboard.data_logic import ITEM
 from dashboard.logic import pattern_business as business
 from dashboard.logic import pattern_clusters as clusters
@@ -17,6 +16,7 @@ from dashboard.logic.drilldown import axis_mode, choices, weekly
 from dashboard.logic.pattern_features import cluster_input, features
 from dashboard.logic.pattern_summary import compare, select
 
+from . import review
 from .drilldown import chart_title
 from .timing import LABELS
 
@@ -126,11 +126,12 @@ def baseline(token, _raw):
     return features(_raw)
 
 
-def overview(v, target, base, context):
+def overview(v, target, base, context, mode):
     d = v.items
     metric = st.radio(
         "比較指標",
         ["集約数", "構成比", "計画数量シェア"],
+        key="p5_metric",
         horizontal=True,
         label_visibility="collapsed",
     )
@@ -152,9 +153,14 @@ def overview(v, target, base, context):
     csv(m.rename_axis("初期／ピーク").reset_index(), "matrix")
     a, b = st.columns(2)
     group = a.selectbox(
-        "週別表示と一覧の絞り込み", ["すべて", *sorted(d.group.unique())]
+        "週別表示と一覧の絞り込み", ["すべて", *sorted(d.group.unique())], key="p5_rule"
     )
-    ref = b.radio("週の基準", ["販売開始週", "計画ピーク週"], horizontal=True)
+    ref = b.radio(
+        "週の基準",
+        key="p5_ref",
+        options=["販売開始週", "計画ピーク週"],
+        horizontal=True,
+    )
     items = d if group == "すべて" else d[d.group == group]
     fig, colors, w = charts.weekly_map(target, items, ref == "計画ピーク週")
     charts.plot(
@@ -186,6 +192,7 @@ def overview(v, target, base, context):
     st.subheader("販売集約一覧")
     if len(items) < 5:
         st.caption("選択した分類は5集約未満です。")
+    review.link(items, mode, group, 0)
     table(items, "items", [*CORE, "pattern", "cluster"])
 
 
@@ -318,7 +325,7 @@ def cluster(v, target, r, context, choice):
     charts.plot(fig, "features", "群別の特徴量 ｜ 品番別指標の中央値", context)
     st.caption("色は各列内の相対値。率は0〜1、指数IQRは四分位範囲。")
     csv(m.reset_index(), "features")
-    g = st.selectbox("代表波形を確認する群", sorted(a.group.unique()))
+    g = st.selectbox("代表波形を確認する群", sorted(a.group.unique()), key="p5_cluster")
     d = a[a.group == g].sort_values(["representative", "gap"], ascending=[False, True])
     row = d.iloc[0]
     st.write("全体の特徴　" + r.profiles.set_index("cluster").loc[g, "hint"])
@@ -337,6 +344,7 @@ def cluster(v, target, r, context, choice):
         650,
         top_margin=105 + 24 * title.count("<br>"),
     )
+    review.link(d, "cluster", g, 1)
     table(d, "distances", CORE)
 
 
@@ -354,7 +362,7 @@ def shares(p, context, key):
     charts.plot(fig, key, "集約構成比と計画数量シェア", context, 400)
 
 
-def impact(v, context):
+def impact(v, context, mode):
     dims = {
         "事業 × シーズン": ["bu_cd", "yrssn"],
         "事業": ["bu_cd"],
@@ -364,8 +372,10 @@ def impact(v, context):
         "UT比較": ["yrssn", "is_ut"],
     }
     a, b = st.columns(2)
-    axis = a.selectbox("比較する属性", list(dims))
-    metric = b.radio("表示指標", ["Lift", "群内構成比"], horizontal=True)
+    axis = a.selectbox("比較する属性", list(dims), key="p5_attribute")
+    metric = b.radio(
+        "表示指標", ["Lift", "群内構成比"], horizontal=True, key="p5_value"
+    )
     t = v.attributes(dims[axis])
     names = dict(zip(v.items.bu_cd, v.items.bu_name))
     labels = t[dims[axis]].copy()
@@ -380,7 +390,9 @@ def impact(v, context):
         values="lift" if metric == "Lift" else "group_share",
     )
     if len(m) > 18:
-        start = 18 * (st.number_input("属性ページ", 1, (len(m) + 17) // 18) - 1)
+        start = 18 * (
+            st.number_input("属性ページ", 1, (len(m) + 17) // 18, key="p5_index") - 1
+        )
         m = m.iloc[start : start + 18]
     fig = (
         charts.heat(m, scale="RdBu", mid=1)
@@ -433,11 +445,18 @@ def impact(v, context):
         ["group", "items", *business.AXES, "frontier", "dominated_by", "small"],
     )
 
+    group = st.selectbox(
+        "個別に調査する分類", sorted(v.items.group.unique()), key="p5_impact"
+    )
+    review.link(v.items[v.items.group.eq(group)], mode, group, 2)
 
-def shortlist(v, context):
+
+def shortlist(v, context, mode):
     a, b = st.columns(2)
-    group = a.selectbox("候補の分類", ["すべて", *sorted(v.items.group.unique())])
-    n = b.number_input("各群・理由ごとの上位件数", 1, 50, 3)
+    group = a.selectbox(
+        "候補の分類", ["すべて", *sorted(v.items.group.unique())], key="p5_group"
+    )
+    n = b.number_input("各群・理由ごとの上位件数", 1, 50, 3, key="p5_top")
 
     def subset(d):
         return d if group == "すべて" else d[d.group == group]
@@ -454,12 +473,13 @@ def shortlist(v, context):
         qty = a.number_input(
             "計画数量下限",
             min_value=0.01,
+            key="p5_qty",
             value=max(0.01, float(v.items.plan_qty.quantile(0.75))),
         )
-        run = b.number_input("通常範囲の連続週下限", 1, 100, 4)
-        normal = c.slider("通常・非販促の下限（%）", 1, 100, 80)
-        rate = a.slider("低頻度の上限（%）", 0, 100, 10)
-        exc = b.slider("除外率下限（%）", 1, 100, 50)
+        run = b.number_input("通常範囲の連続週下限", 1, 100, 4, key="p5_run")
+        normal = c.slider("通常・非販促の下限（%）", 1, 100, 80, key="p5_norm")
+        rate = a.slider("低頻度の上限（%）", 0, 100, 10, key="p5_rate")
+        exc = b.slider("除外率下限（%）", 1, 100, 50, key="p5_exc")
     d = subset(
         v.screen(
             min_qty=qty,
@@ -486,7 +506,9 @@ def shortlist(v, context):
         "条件は重複します。安定候補は数量下限、低頻度上限、数量正かつ非販促で通常範囲の割合と連続週数を満たす集約です。実績との照合が必要です。"
     )
     reason = st.selectbox(
-        "一覧を表示", ["全ヒアリング候補", *candidates.reason.unique(), *flags]
+        "一覧を表示",
+        ["全ヒアリング候補", *candidates.reason.unique(), *flags],
+        key="p5_reason",
     )
     if reason in flags:
         rows = d[d[flags[reason]]]
@@ -512,13 +534,28 @@ def shortlist(v, context):
         pick = a.selectbox(
             "販売集約ID",
             list(labels),
+            key="p5_id",
             format_func=labels.get,
             label_visibility="collapsed",
         )
         b.button(
             "④で開く",
-            on_click=st.session_state.update,
-            args=({"page": PAGES[3], "drill_key": pick},),
+            on_click=review.enter,
+            args=(
+                pick,
+                mode,
+                group,
+                reason,
+                n,
+                {
+                    "min_qty": qty,
+                    "min_run": run,
+                    "min_normal_share": normal / 100,
+                    "max_adjusted_rate": rate / 100,
+                    "min_excluded_share": exc / 100,
+                },
+                3,
+            ),
             width="stretch",
         )
     table(rows, "candidates", cols)
@@ -540,9 +577,17 @@ def render(raw, target, filters, scenario):
         return
     epoch = state.get("pat_epoch", 0)
     lazy = "on_change" in inspect.signature(st.tabs).parameters
-    tabs = st.tabs(
-        TABS, **({"key": f"pat_tab_{epoch}", "on_change": "rerun"} if lazy else {})
-    )
+    restored = state.pop("pat_return", None)
+    if restored is not None and lazy:
+        state[f"pat_tab_{epoch}"] = TABS[restored]
+    tab_args = {"key": f"pat_tab_{epoch}", "on_change": "rerun"} if lazy else {}
+    if (
+        not lazy
+        and restored is not None
+        and "default" in inspect.signature(st.tabs).parameters
+    ):
+        tab_args["default"] = TABS[restored]
+    tabs = st.tabs(TABS, **tab_args)
     for i, tab in enumerate(tabs):
         if lazy and not tab.open:
             continue
@@ -593,13 +638,15 @@ def render(raw, target, filters, scenario):
             if len(d) < 5:
                 st.warning("5集約未満です。割合の解釈にご注意ください。")
             if i == 0:
-                overview(v, target, select(baseline(token, raw), filters), context)
+                overview(
+                    v, target, select(baseline(token, raw), filters), context, mode
+                )
             elif i == 1:
                 cluster(v, target, result, context, choice)
             elif i == 2:
-                impact(v, context)
+                impact(v, context, mode)
             else:
-                shortlist(v, context)
+                shortlist(v, context, mode)
     with st.expander("指標の定義と分析上の注意"):
         st.markdown("""- 意思入れ率は全観測週に占める判定あり週の割合。上方は指数1.1以上、下方は0.9以下。実際の操作履歴は未確認です。
 - 初期は販売開始から4週。ピークは補正後計画数量が最大の週の前後2週で、実需ピークとは区別します。

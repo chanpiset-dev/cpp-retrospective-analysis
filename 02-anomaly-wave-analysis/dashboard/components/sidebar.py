@@ -4,7 +4,13 @@ import streamlit as st
 from dashboard.data_logic import Filters
 from dashboard.logic.classification import Scenario
 
-PAGES = ["全体サマリー", "時期・方向分析", "商品属性分析", "個別集約分析", "意思入れパターン分析"]
+PAGES = [
+    "全体サマリー",
+    "時期・方向分析",
+    "商品属性分析",
+    "個別集約分析",
+    "意思入れパターン分析",
+]
 UT = ["すべて", "UT", "UT以外"]
 
 
@@ -15,7 +21,10 @@ def reset():
         product_key=None, drill_key=None, product_context=None, minimum_1=1, minimum_5=5
     )
     for key in list(st.session_state):
-        if key.startswith(("filter_", "overview_", "drill_")) or key == "scenario":
+        if (
+            key.startswith(("filter_", "overview_", "drill_", "p5_"))
+            or key == "scenario"
+        ):
             del st.session_state[key]
     # 削除だけでは次の再実行でブラウザ側の選択値が復活する。
     st.session_state.update(

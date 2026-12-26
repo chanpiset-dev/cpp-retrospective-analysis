@@ -70,10 +70,10 @@ if not standard:
         + " ／ 同値3週以上を"
         + ("含む" if scenario.include_flat else "除外")
     )
-if page in (PAGES[1], PAGES[4]):
+if page in (PAGES[1], PAGES[3], PAGES[4]):
     timing.controls()
 if page == PAGES[3]:
-    drilldown.render(target)
+    drilldown.render(target, raw, filters, patterns)
 elif target.empty:
     st.info("対象なし。分析条件を変更するか、条件を初期化してください。")
 else:
