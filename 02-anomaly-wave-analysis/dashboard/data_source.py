@@ -43,6 +43,10 @@ def read_bigquery(project, table, snapshot):
 @st.cache_data(ttl=6 * 3600, max_entries=4, show_spinner="週次データを取得・検証中…")
 def _cached(source, project, table, snapshot, version):
     if source == "synthetic":
+        if version == "projection-demo":
+            from .sample.dummy_data import projection_demo
+
+            return prepare(projection_demo())
         if version == "weekly-demo-6":
             from .sample.dummy_data import demo_cases
 
@@ -65,18 +69,21 @@ def _cached(source, project, table, snapshot, version):
 
 
 def load_data(*, refresh=False):
+    source = os.getenv("DATA_SOURCE", "synthetic")
+    version = "weekly-v1"
+    if source == "synthetic":
+        if os.getenv("CPP_MAP_DEMO") == "1":
+            version = "projection-demo"
+        elif os.getenv("CPP_LOAD_TEST") == "1":
+            version = "weekly-load-test"
+        elif os.getenv("CPP_DEMO_CASES") == "1":
+            version = "weekly-demo-6"
     args = (
-        os.getenv("DATA_SOURCE", "synthetic"),
+        source,
         os.getenv("GCP_PROJECT", ""),
         os.getenv("TASK_I_TABLE", ""),
         os.getenv("TASK_I_SNAPSHOT", ""),
-        "weekly-load-test"
-        if os.getenv("CPP_LOAD_TEST") == "1"
-        and os.getenv("DATA_SOURCE", "synthetic") == "synthetic"
-        else "weekly-demo-6"
-        if os.getenv("CPP_DEMO_CASES") == "1"
-        and os.getenv("DATA_SOURCE", "synthetic") == "synthetic"
-        else "weekly-v1",
+        version,
     )
     if refresh:
         _cached.clear(*args)

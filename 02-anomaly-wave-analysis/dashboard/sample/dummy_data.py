@@ -85,3 +85,22 @@ def demo_cases():
         d["mkdn_rtio"] = 0.0
         cases.append(derive(d))
     return pd.concat([base, *cases], ignore_index=True)
+
+
+def projection_demo(seed=42):
+    """散布図の操作検証用。調整確率・方向・強度を集約ごとに連続的に変える。"""
+    import numpy as np
+    from report.cpp_report.dummy_data import derive
+
+    x = synthetic(n_per_group=71, seed=seed)
+    rng = np.random.default_rng(seed)
+    ids = x.groupby(["bu_cd", "yrssn", "sls_sum_id"]).ngroup().to_numpy()
+    n = ids.max() + 1
+    frequency = rng.beta(1.4, 2.5, n)
+    upward = rng.beta(0.7, 0.7, n)
+    strength = rng.uniform(0.15, 0.8, n)
+    adjusted = rng.random(len(x)) < frequency[ids]
+    sign = np.where(rng.random(len(x)) < upward[ids], 1, -1)
+    gap = (strength[ids] * rng.lognormal(0, 0.35, len(x))).clip(0.11, 0.95)
+    x["adjst_val"] = np.where(adjusted, 1 + sign * gap, 1)
+    return derive(x)

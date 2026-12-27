@@ -18,7 +18,7 @@ from dashboard.logic.pattern_features import cluster_input, features
 from dashboard.logic.pattern_summary import compare, select
 from dashboard.logic.review import condition
 
-from . import review
+from . import projection, review
 from .drilldown import chart_title
 from .timing import LABELS
 
@@ -288,8 +288,9 @@ def diagnostics(r, choice):
         )
 
 
-def cluster(v, target, r, context, choice):
+def cluster(v, target, r, context, choice, token):
     diagnostics(r, choice)
+    projection.render(r, v.items, context, token, csv)
     st.caption(
         f"全体で {r.selected_k} 群（{r.status}） ｜ 意思入れなしは独立。フィルター変更後も群と代表は固定。"
     )
@@ -694,7 +695,7 @@ def render(raw, target, filters, scenario):
                     context.replace(f" ｜ {name} ｜ ", " ｜ 初期 × ピーク ｜ ", 1),
                 )
             elif i == 1:
-                cluster(v, target, result, context, choice)
+                cluster(v, target, result, context, choice, token)
             elif i == 2:
                 impact(v, context, mode)
             else:

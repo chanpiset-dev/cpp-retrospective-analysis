@@ -23,6 +23,9 @@ class Result:
     candidates: pd.DataFrame
     selected_k: int
     status: str
+    # 座標表示用に学習時の行順と距離をそのまま保持する。
+    scaled: pd.DataFrame
+    manhattan: np.ndarray
 
     def visible(self, filters, clusters=None):
         """共通条件内の数量シェアを固定し、画面④に渡せる行を返す。"""
@@ -199,4 +202,4 @@ def fit(items, *, ks=range(2, 9), seed=42, restarts=6, min_items=None, chosen_k=
         d.loc[active, "cluster"] = [f"C{i + 1:02}" for i in labels]
         d.loc[d.index[active][centers], "is_medoid"] = True
         d.loc[active, "distance"] = distance[np.arange(n), centers[labels]]
-    return Result(d, _profiles(d), info, corr, table, k, status)
+    return Result(d, _profiles(d), info, corr, table, k, status, z, distance)
