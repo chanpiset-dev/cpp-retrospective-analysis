@@ -35,25 +35,49 @@ class Result:
         )
 
 
+def _resolution(lo, hi):
+    """無次元特徴量で、両端の丸め幅を合わせた比較用の目安。"""
+    # 片端あたり入力・線形補間・差・log1p 等の8段を見込む。
+    # 2 * gamma(8)。元のデータ精度に対する保証ではない。
+    u = np.finfo(np.float64).eps / 2
+    gamma = 8 * u / (1 - 8 * u)
+    return 2 * gamma * np.maximum(1.0, np.maximum(lo.abs(), hi.abs()))
+
+
 def _scale(x):
-    corr = x.corr()
     info = x.describe(percentiles=[0.01, 0.25, 0.5, 0.75, 0.99]).T
+    info["unique"] = x.nunique()
+    info["span"] = info["max"] - info["min"]
+    info["span_tol"] = _resolution(info["min"], info["max"])
+    info["iqr"] = info["75%"] - info["25%"]
+    # 極端な1点で中央の有効なばらつきを消さないよう、四分位点で別に評価。
+    info["iqr_tol"] = _resolution(info["25%"], info["75%"])
     info["scale"] = np.nan
+    info["scale_method"] = "—"
     info["clipped"] = 0
+    info["decision"] = "定数"
+    variable = info["span"].gt(info["span_tol"])
+    info.loc[~variable & info["unique"].gt(1), "decision"] = "準定数"
+
+    # 元の桁のまま平均を引くと、大きな共通値の近くで差が失われる。
+    # 中央値を先に引き、列ごとに最大絶対偏差で縮尺をそろえてから相関を取る。
+    centered = x.loc[:, variable].sub(info.loc[variable, "50%"], axis=1)
+    relative = centered.div(centered.abs().max())
+    corr = relative.corr().clip(-1, 1).reindex(index=x.columns, columns=x.columns)
     z = pd.DataFrame(index=x.index)
-    for col in x:
-        v = x[col]
-        info.loc[col, "unique"] = v.nunique()
-        if v.nunique() < 2:
-            info.loc[col, "decision"] = "定数"
-            continue
+    for col in centered:
         linked = next((c for c in z if abs(corr.loc[col, c]) >= 0.95), None)
         if linked:
             info.loc[col, "decision"] = "相関重複 " + linked
             continue
-        scale = v.quantile(0.75) - v.quantile(0.25) or v.std(ddof=0)
-        raw = (v - v.median()) / scale
+        scale = info.loc[col, "iqr"]
+        method = "IQR"
+        if scale <= info.loc[col, "iqr_tol"]:
+            scale = centered[col].std(ddof=0)
+            method = "母標準偏差"
+        raw = centered[col] / scale
         info.loc[col, "scale"] = scale
+        info.loc[col, "scale_method"] = method
         info.loc[col, "clipped"] = raw.abs().gt(3).sum()
         info.loc[col, "decision"] = "使用"
         z[col] = raw.clip(-3, 3)

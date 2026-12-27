@@ -45,6 +45,11 @@ LABEL = {
     "separation": "群間差",
     "decision": "採否",
     "clipped": "制限件数",
+    "span": "最大値−最小値",
+    "span_tol": "準定数の許容幅",
+    "iqr": "四分位範囲",
+    "iqr_tol": "IQRの許容幅",
+    "scale_method": "尺度の種類",
     "scale": "尺度",
     "unique": "異なる値の数",
     "gap": "代表距離",
@@ -106,6 +111,9 @@ def table(d, key, cols=None):
         for c in show
         if c.endswith(("_rate", "_share")) and pd.api.types.is_numeric_dtype(show[c])
     }
+    for c in ("span_tol", "iqr_tol", "iqr", "span", "scale"):
+        if c in show:
+            config[LABEL[c]] = st.column_config.NumberColumn(format="%.5e")
     st.dataframe(
         show.rename(columns=LABEL),
         hide_index=True,
@@ -117,9 +125,11 @@ def table(d, key, cols=None):
 
 
 def fingerprint(raw):
-    return hashlib.sha256(
+    # 分類と投影を同時に更新し、旧尺度のキャッシュを再利用しない。
+    digest = hashlib.sha256(
         pd.util.hash_pandas_object(raw, index=True).values.tobytes()
     ).hexdigest()
+    return "scale-v2:" + digest
 
 
 @st.cache_data(max_entries=12, show_spinner="全体の分類と代表品番を計算中…")
@@ -263,6 +273,10 @@ def diagnostics(r, choice):
                 300,
             )
             csv(inputs.reset_index(), "inputs")
+        st.caption(
+            "準定数は列全体の差が丸め誤差の範囲内のため除外。"
+            "一部に差があり四分位範囲だけが極小の場合は母標準偏差を使います。"
+        )
         table(r.diagnostics.rename_axis("特徴量").reset_index(), "diagnostics")
         if r.correlation.notna().any().any():
             charts.plot(
