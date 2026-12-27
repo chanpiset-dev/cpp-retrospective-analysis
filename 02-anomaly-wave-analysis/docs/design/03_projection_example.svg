@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1110 425" width="1110" height="425" font-family="system-ui,sans-serif" fill="#152842"><title>同じ6品番を3通りで投影。星はAとD。色と群は固定。</title><rect width="1110" height="425" fill="#f3f6fa" rx="14"/>
+<g transform="translate(14 12)"><rect width="352" height="398" fill="white" rx="10"/><text x="20" y="35" font-weight="700" font-size="22">PCA</text>
+<path stroke="#e6ecf3" d="M 55 55 V 345 M 22 80 H330"/>
+<path stroke="#e6ecf3" d="M 115 55 V 345 M 22 140 H330"/>
+<path stroke="#e6ecf3" d="M 175 55 V 345 M 22 200 H330"/>
+<path stroke="#e6ecf3" d="M 235 55 V 345 M 22 260 H330"/>
+<path stroke="#e6ecf3" d="M 295 55 V 345 M 22 320 H330"/>
+<path stroke="#a8bacb" d="M22 55V345 H330" fill="none"/>
+<circle cx="135.65" cy="120.05" r="7" fill="#116ba7"/>
+<text x="135.65" y="104.05" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">B</text>
+<circle cx="139.96" cy="146.89" r="7" fill="#116ba7"/>
+<text x="119.96000000000001" y="154.89" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">C</text>
+<circle cx="302.0" cy="232.31" r="7" fill="#bf510b"/>
+<text x="302.0" y="216.31" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">E</text>
+<circle cx="50.0" cy="281.95" r="7" fill="#bf510b"/>
+<text x="50.0" y="265.95" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">F</text>
+<polygon points="140.72,132.06 144.25,141.21 154.03,141.73 146.43,147.91 148.95,157.39 140.72,152.06 132.49,157.39 135.01,147.91 127.41,141.73 137.19,141.21" fill="#116ba7" stroke="white"/>
+<text x="158.72" y="154.06" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">A</text>
+<polygon points="170.21,232.15 173.74,241.30 183.52,241.82 175.92,248.00 178.44,257.48 170.21,252.15 161.98,257.48 164.50,248.00 156.90,241.82 166.68,241.30" fill="#bf510b" stroke="white"/>
+<text x="170.21" y="230.15" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">D</text>
+<text x="176" y="379" fill="#40566d" font-size="17" text-anchor="middle">PC1 + PC2   80.67%</text></g>
+<g transform="translate(379 12)"><rect width="352" height="398" fill="white" rx="10"/><text x="20" y="35" font-weight="700" font-size="22">MDS</text>
+<path stroke="#e6ecf3" d="M 55 55 V 345 M 22 80 H330"/>
+<path stroke="#e6ecf3" d="M 115 55 V 345 M 22 140 H330"/>
+<path stroke="#e6ecf3" d="M 175 55 V 345 M 22 200 H330"/>
+<path stroke="#e6ecf3" d="M 235 55 V 345 M 22 260 H330"/>
+<path stroke="#e6ecf3" d="M 295 55 V 345 M 22 320 H330"/>
+<path stroke="#a8bacb" d="M22 55V345 H330" fill="none"/>
+<circle cx="284.29" cy="144.98" r="7" fill="#116ba7"/>
+<text x="284.29" y="128.98" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">B</text>
+<circle cx="234.0" cy="75.0" r="7" fill="#116ba7"/>
+<text x="234.0" y="59.0" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">C</text>
+<circle cx="182.7" cy="327.0" r="7" fill="#bf510b"/>
+<text x="182.7" y="311.0" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">E</text>
+<circle cx="67.71" cy="218.62" r="7" fill="#bf510b"/>
+<text x="67.71" y="202.62" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">F</text>
+<polygon points="257.71,131.57 261.24,140.72 271.02,141.24 263.42,147.42 265.94,156.90 257.71,151.57 249.48,156.90 252.00,147.42 244.40,141.24 254.18,140.72" fill="#116ba7" stroke="white"/>
+<text x="257.71" y="129.57" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">A</text>
+<polygon points="127.47,107.03 131.00,116.18 140.78,116.70 133.18,122.88 135.70,132.36 127.47,127.03 119.24,132.36 121.76,122.88 114.16,116.70 123.94,116.18" fill="#bf510b" stroke="white"/>
+<text x="127.47" y="105.03" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">D</text>
+<text x="176" y="379" fill="#40566d" font-size="17" text-anchor="middle">Stress-1   0.1323</text></g>
+<g transform="translate(744 12)"><rect width="352" height="398" fill="white" rx="10"/><text x="20" y="35" font-weight="700" font-size="22">UMAP</text>
+<path stroke="#e6ecf3" d="M 55 55 V 345 M 22 80 H330"/>
+<path stroke="#e6ecf3" d="M 115 55 V 345 M 22 140 H330"/>
+<path stroke="#e6ecf3" d="M 175 55 V 345 M 22 200 H330"/>
+<path stroke="#e6ecf3" d="M 235 55 V 345 M 22 260 H330"/>
+<path stroke="#e6ecf3" d="M 295 55 V 345 M 22 320 H330"/>
+<path stroke="#a8bacb" d="M22 55V345 H330" fill="none"/>
+<circle cx="63.72" cy="312.39" r="7" fill="#116ba7"/>
+<text x="63.72" y="296.39" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">B</text>
+<circle cx="187.88" cy="327.0" r="7" fill="#116ba7"/>
+<text x="187.88" y="311.0" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">C</text>
+<circle cx="166.9" cy="75.0" r="7" fill="#bf510b"/>
+<text x="166.9" y="59.0" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">E</text>
+<circle cx="272.25" cy="76.38" r="7" fill="#bf510b"/>
+<text x="272.25" y="60.379999999999995" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">F</text>
+<polygon points="133.22,202.99 136.75,212.14 146.53,212.66 138.93,218.84 141.45,228.32 133.22,222.99 124.99,228.32 127.51,218.84 119.91,212.66 129.69,212.14" fill="#116ba7" stroke="white"/>
+<text x="133.22" y="200.99" fill="#116ba7" text-anchor="middle" font-weight="700" font-size="17">A</text>
+<polygon points="288.28,199.87 291.81,209.02 301.59,209.54 293.99,215.72 296.51,225.20 288.28,219.87 280.05,225.20 282.57,215.72 274.97,209.54 284.75,209.02" fill="#bf510b" stroke="white"/>
+<text x="288.28" y="197.87" fill="#bf510b" text-anchor="middle" font-weight="700" font-size="17">D</text>
+<text x="176" y="379" fill="#40566d" font-size="17" text-anchor="middle">n_neighbors = 5</text></g>
+</svg>
